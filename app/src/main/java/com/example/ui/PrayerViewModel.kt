@@ -1,0 +1,514 @@
+package com.example.ui
+
+import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.runtime.Immutable
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.adhan.AdhanAlarmScheduler
+import com.example.adhan.AdhanPlaybackService
+import com.example.data.AlgeriaPrayerEngine
+import com.example.data.MuezzinAudioStore
+import com.example.data.PrayerRepository
+import com.example.data.PrefsStorage
+import com.example.data.model.AppSettings
+import com.example.data.model.AudioMode
+import com.example.data.model.DarkModeOption
+import com.example.data.model.DataSourceMode
+import com.example.data.model.MuezzinVoice
+import com.example.data.model.OcrParsedTable
+import com.example.data.model.PrayerEntry
+import com.example.data.model.PrayerSchedule
+import com.example.data.model.PrayerType
+import com.example.data.model.SystemHealthStatus
+import com.example.data.model.ThemeStyle
+import com.example.ocr.PrayerTableOcrParser
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.util.Calendar
+import java.util.Locale
+
+enum class AppTab(val titleAr: String) {
+  PRAYERS("المواقيت"),
+  SCANNER("الماسح"),
+  WILAYAS("الولايات"),
+  SETTINGS("الإعدادات"),
+}
+
+@Immutable
+data class CountdownInfo(
+  val nextPrayer: PrayerType,
+  val nextPrayerTime: String,
+  val remainingText: String,
+  val progress: Float,
+)
+
+@Immutable
+data class MainUiState(
+  val currentTab: AppTab = AppTab.PRAYERS,
+  val settings: AppSettings = AppSettings(),
+  val todaySchedule: PrayerSchedule? = null,
+  val systemHealth: SystemHealthStatus = SystemHealthStatus(
+    notificationsGranted = true,
+    exactAlarmGranted = true,
+    ignoringBatteryOptimizations = false,
+  ),
+  val isSyncingOnline: Boolean = false,
+  val isScanningImage: Boolean = false,
+  val ocrResult: OcrParsedTable? = null,
+  val ocrEditableTimes: Map<PrayerType, String> = emptyMap(),
+  val hasOcrSaved: Boolean = false,
+  val statusMessage: String? = null,
+  val isTestingAudio: Boolean = false,
+  val downloadedMuezzinIds: Set<String> = emptySet(),
+  val downloadingMuezzinId: String? = null,
+)
+
+class PrayerViewModel(application: Application) : AndroidViewModel(application) {
+  private val appContext = application.applicationContext
+  private val repository = PrayerRepository(PrefsStorage(appContext))
+
+  private val _uiState = MutableStateFlow(MainUiState())
+  val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
+
+  private val _countdown = MutableStateFlow<CountdownInfo?>(null)
+  val countdownFlow: StateFlow<CountdownInfo?> = _countdown.asStateFlow()
+
+  init {
+    val initialSettings = repository.loadSettings()
+    val todaySchedule = repository.getScheduleForDate(
+      AlgeriaPrayerEngine.algeriaCalendarToday(),
+      initialSettings
+    )
+    _uiState.value = MainUiState(
+      settings = initialSettings,
+      todaySchedule = todaySchedule,
+      systemHealth = AdhanAlarmScheduler.checkSystemHealth(appContext),
+      hasOcrSaved = repository.hasOcrSchedule(),
+      downloadedMuezzinIds = MuezzinAudioStore.downloadedIds(appContext),
+    )
+    _countdown.value = computeCountdown(todaySchedule)
+    AdhanAlarmScheduler.scheduleNextAdhan(appContext)
+    startTicker()
+  }
+
+  private fun startTicker() {
+    viewModelScope.launch {
+      while (isActive) {
+        val currentState = _uiState.value
+        val nowCal = AlgeriaPrayerEngine.algeriaCalendarToday()
+        val year = nowCal.get(Calendar.YEAR)
+        val month = nowCal.get(Calendar.MONTH) + 1
+        val day = nowCal.get(Calendar.DAY_OF_MONTH)
+        val expectedKey = String.format(Locale.US, "%04d-%02d-%02d", year, month, day)
+
+        val schedule = if (currentState.todaySchedule?.dateKey == expectedKey) {
+          currentState.todaySchedule
+        } else {
+          val refreshed = repository.getScheduleForDate(nowCal, currentState.settings)
+          _uiState.update { it.copy(todaySchedule = refreshed) }
+          refreshed
+        }
+
+        _countdown.value = computeCountdown(schedule)
+        delay(1000L)
+      }
+    }
+  }
+
+  fun selectTab(tab: AppTab) {
+    _uiState.update { it.copy(currentTab = tab) }
+  }
+
+  fun clearMessage() {
+    _uiState.update { it.copy(statusMessage = null) }
+  }
+
+  fun refreshSystemHealth() {
+    _uiState.update {
+      it.copy(systemHealth = AdhanAlarmScheduler.checkSystemHealth(appContext))
+    }
+  }
+
+  fun selectWilaya(wilayaCode: String) {
+    val updated = _uiState.value.settings.copy(wilayaCode = wilayaCode)
+    applyAndPersistSettings(updated, message = "تم اختيار الولاية وتحديث المواقيت")
+    if (updated.dataSource == DataSourceMode.ONLINE_API) {
+      syncOnlineMonth()
+    }
+  }
+
+  fun selectDataSource(source: DataSourceMode) {
+    val updated = _uiState.value.settings.copy(dataSource = source)
+    applyAndPersistSettings(updated, message = "تم تغيير مصدر المواقيت")
+    if (source == DataSourceMode.ONLINE_API) {
+      syncOnlineMonth()
+    }
+  }
+
+  fun syncOnlineMonth() {
+    if (_uiState.value.isSyncingOnline) return
+    viewModelScope.launch {
+      _uiState.update { it.copy(isSyncingOnline = true, statusMessage = null) }
+      val result = repository.syncCurrentMonthOnline(_uiState.value.settings)
+      result.onSuccess { updated ->
+        applyAndPersistSettings(updated, message = "تم جلب مواقيت الشهر وحفظها للعمل دون إنترنت")
+      }.onFailure {
+        _uiState.update {
+          it.copy(
+            isSyncingOnline = false,
+            statusMessage = "تعذر الاتصال بالإنترنت؛ تم الاعتماد على البيانات المحلية"
+          )
+        }
+      }
+      _uiState.update { it.copy(isSyncingOnline = false) }
+    }
+  }
+
+  fun adjustGlobalOffset(delta: Int) {
+    val current = _uiState.value.settings
+    val nextOffset = (current.globalOffsetMinutes + delta).coerceIn(-60, 60)
+    applyAndPersistSettings(current.copy(globalOffsetMinutes = nextOffset))
+  }
+
+  fun adjustPrayerOffset(prayerType: PrayerType, delta: Int) {
+    val current = _uiState.value.settings
+    val nextMap = current.perPrayerOffsets.toMutableMap()
+    val updatedVal = ((nextMap[prayerType] ?: 0) + delta).coerceIn(-60, 60)
+    nextMap[prayerType] = updatedVal
+    applyAndPersistSettings(current.copy(perPrayerOffsets = nextMap))
+  }
+
+  fun resetAllOffsets() {
+    val current = _uiState.value.settings
+    val resetMap = PrayerType.entries.associateWith { 0 }
+    applyAndPersistSettings(
+      current.copy(globalOffsetMinutes = 0, perPrayerOffsets = resetMap),
+      message = "تمت إعادة ضبط جميع الدقائق إلى 0"
+    )
+  }
+
+  fun togglePrayerAdhan(prayerType: PrayerType) {
+    val current = _uiState.value.settings
+    val nextMap = current.adhanEnabled.toMutableMap()
+    val currentVal = nextMap[prayerType] ?: prayerType.isAdhanPrayer
+    nextMap[prayerType] = !currentVal
+    applyAndPersistSettings(current.copy(adhanEnabled = nextMap))
+  }
+
+  fun toggleAdhanNotifications(enabled: Boolean) {
+    val current = _uiState.value.settings
+    applyAndPersistSettings(current.copy(adhanNotificationsEnabled = enabled))
+  }
+
+  fun setAudioMode(mode: AudioMode) {
+    val current = _uiState.value.settings
+    applyAndPersistSettings(current.copy(audioMode = mode))
+  }
+
+  fun selectOrDownloadMuezzin(voice: MuezzinVoice) {
+    val downloaded = MuezzinAudioStore.downloadedIds(appContext)
+    if (voice.id in downloaded) {
+      val updated = _uiState.value.settings.copy(
+        audioMode = AudioMode.MUEZZIN_LIBRARY,
+        selectedMuezzinId = voice.id,
+      )
+      applyAndPersistSettings(updated, message = "تم اختيار صوت ${voice.nameAr}")
+      return
+    }
+    if (_uiState.value.downloadingMuezzinId != null) return
+    viewModelScope.launch {
+      _uiState.update { it.copy(downloadingMuezzinId = voice.id, statusMessage = null) }
+      val result = MuezzinAudioStore.download(appContext, voice)
+      result.onSuccess {
+        val nextDownloaded = MuezzinAudioStore.downloadedIds(appContext)
+        val updated = _uiState.value.settings.copy(
+          audioMode = AudioMode.MUEZZIN_LIBRARY,
+          selectedMuezzinId = voice.id,
+        )
+        _uiState.update {
+          it.copy(
+            downloadingMuezzinId = null,
+            downloadedMuezzinIds = nextDownloaded,
+          )
+        }
+        applyAndPersistSettings(updated, message = "تم تحميل وحفظ صوت ${voice.nameAr} للعمل دون إنترنت")
+      }.onFailure {
+        _uiState.update {
+          it.copy(
+            downloadingMuezzinId = null,
+            statusMessage = "تعذر تحميل ملف الأذان؛ تأكد من اتصالك بالإنترنت"
+          )
+        }
+      }
+    }
+  }
+
+  fun deleteDownloadedMuezzin(voiceId: String) {
+    MuezzinAudioStore.delete(appContext, voiceId)
+    val nextDownloaded = MuezzinAudioStore.downloadedIds(appContext)
+    val current = _uiState.value.settings
+    val updated = if (current.selectedMuezzinId == voiceId) {
+      current.copy(audioMode = AudioMode.BUILT_IN, selectedMuezzinId = null)
+    } else current
+    _uiState.update { it.copy(downloadedMuezzinIds = nextDownloaded) }
+    applyAndPersistSettings(updated, message = "تم حذف ملف الأذان المحفوظ")
+  }
+
+  fun setCustomAudio(uri: Uri, displayLabel: String) {
+    runCatching {
+      appContext.contentResolver.takePersistableUriPermission(
+        uri,
+        Intent.FLAG_GRANT_READ_URI_PERMISSION
+      )
+    }
+    val current = _uiState.value.settings
+    applyAndPersistSettings(
+      current.copy(
+        audioMode = AudioMode.CUSTOM_URI,
+        customAudioUri = uri.toString(),
+        customAudioLabel = displayLabel,
+      ),
+      message = "تم تعيين صوت المؤذن المخصص"
+    )
+  }
+
+  fun setFajrCustomAudio(uri: Uri, displayLabel: String) {
+    runCatching {
+      appContext.contentResolver.takePersistableUriPermission(
+        uri,
+        Intent.FLAG_GRANT_READ_URI_PERMISSION
+      )
+    }
+    val current = _uiState.value.settings
+    applyAndPersistSettings(
+      current.copy(
+        fajrCustomAudioUri = uri.toString(),
+        fajrCustomAudioLabel = displayLabel,
+      ),
+      message = "تم تخصيص صوت أذان الفجر بنجاح"
+    )
+  }
+
+  fun clearFajrCustomAudio() {
+    val current = _uiState.value.settings
+    applyAndPersistSettings(
+      current.copy(fajrCustomAudioUri = null, fajrCustomAudioLabel = null),
+      message = "تمت إعادة صوت الفجر إلى الأذان الافتراضي"
+    )
+  }
+
+  fun testAdhanAudio(isFajr: Boolean = false) {
+    val intent = Intent(appContext, AdhanPlaybackService::class.java).apply {
+      action = AdhanPlaybackService.ACTION_PLAY
+      putExtra(AdhanPlaybackService.EXTRA_PRAYER_NAME, if (isFajr) "تجربة الفجر" else "تجربة")
+      putExtra(AdhanPlaybackService.EXTRA_IS_TEST, true)
+      putExtra(AdhanPlaybackService.EXTRA_IS_FAJR, isFajr)
+    }
+    ContextCompat.startForegroundService(appContext, intent)
+    _uiState.update { it.copy(isTestingAudio = true) }
+  }
+
+  fun stopAdhanAudio() {
+    AdhanPlaybackService.stop(appContext)
+    _uiState.update { it.copy(isTestingAudio = false) }
+  }
+
+  fun setThemeStyle(style: ThemeStyle) {
+    val current = _uiState.value.settings
+    applyAndPersistSettings(current.copy(themeStyle = style))
+  }
+
+  fun setDarkMode(option: DarkModeOption) {
+    val current = _uiState.value.settings
+    applyAndPersistSettings(current.copy(darkMode = option))
+  }
+
+  fun scanTableImage(uri: Uri) {
+    viewModelScope.launch {
+      _uiState.update { it.copy(isScanningImage = true, statusMessage = null) }
+      val result = PrayerTableOcrParser.scanImageUri(appContext, uri)
+      result.onSuccess { parsed ->
+        val editable = parsed.detectedTimes.ifEmpty {
+          _uiState.value.todaySchedule?.entries?.associate { it.type to it.formattedTime }
+            ?: emptyMap()
+        }
+        _uiState.update {
+          it.copy(
+            isScanningImage = false,
+            ocrResult = parsed,
+            ocrEditableTimes = editable,
+            statusMessage = parsed.confidenceNote
+          )
+        }
+      }.onFailure { err ->
+        _uiState.update {
+          it.copy(
+            isScanningImage = false,
+            statusMessage = "تعذر قراءة الصورة: ${err.localizedMessage ?: "خطأ غير متوقع"}"
+          )
+        }
+      }
+    }
+  }
+
+  fun selectOcrRow(index: Int) {
+    val result = _uiState.value.ocrResult ?: return
+    val row = result.rows.getOrNull(index) ?: return
+    val formatted = row.timesMinutes.mapValues { (_, mins) -> PrayerEntry.formatMinutes(mins) }
+    _uiState.update {
+      it.copy(
+        ocrResult = result.copy(selectedRowIndex = index, detectedTimes = formatted),
+        ocrEditableTimes = formatted,
+      )
+    }
+  }
+
+  fun adjustOcrEditableTime(prayerType: PrayerType, deltaMinutes: Int) {
+    val currentStr = _uiState.value.ocrEditableTimes[prayerType] ?: "05:00"
+    val mins = parseHhMmToMinutes(currentStr) ?: 300
+    val updated = PrayerEntry.formatMinutes(mins + deltaMinutes)
+    _uiState.update { state ->
+      val nextMap = state.ocrEditableTimes.toMutableMap()
+      nextMap[prayerType] = updated
+      state.copy(ocrEditableTimes = nextMap)
+    }
+  }
+
+  fun setOcrEditableTimeText(prayerType: PrayerType, value: String) {
+    _uiState.update { state ->
+      val nextMap = state.ocrEditableTimes.toMutableMap()
+      nextMap[prayerType] = value
+      state.copy(ocrEditableTimes = nextMap)
+    }
+  }
+
+  fun applyOcrSingleDay() {
+    val parsedMap = parseEditableTimesMap() ?: return
+    val updated = repository.saveOcrSchedule(parsedMap, _uiState.value.settings)
+    _uiState.update { it.copy(hasOcrSaved = true) }
+    applyAndPersistSettings(
+      updated,
+      message = "تم اعتماد المواقيت المستخرجة وتحديث منبّهات الأذان"
+    )
+    selectTab(AppTab.PRAYERS)
+  }
+
+  fun applyOcrFullMonth() {
+    val ocr = _uiState.value.ocrResult ?: return
+    val fallback = parseEditableTimesMap() ?: return
+    val daysMap = mutableMapOf<Int, Map<PrayerType, Int>>()
+    ocr.rows.forEachIndexed { idx, row ->
+      val dayKey = row.dayNumber ?: (idx + 1)
+      if (row.timesMinutes.size >= 5) {
+        daysMap[dayKey] = row.timesMinutes
+      }
+    }
+    if (daysMap.isEmpty()) {
+      applyOcrSingleDay()
+      return
+    }
+    val updated = repository.saveOcrMonthlySchedule(daysMap, fallback, _uiState.value.settings)
+    _uiState.update { it.copy(hasOcrSaved = true) }
+    applyAndPersistSettings(
+      updated,
+      message = "تم استيراد الجدول الشهري (${daysMap.size} يوماً) وتفعيل الأذان"
+    )
+    selectTab(AppTab.PRAYERS)
+  }
+
+  fun clearOcrResult() {
+    _uiState.update { it.copy(ocrResult = null, ocrEditableTimes = emptyMap()) }
+  }
+
+  private fun parseEditableTimesMap(): Map<PrayerType, Int>? {
+    val map = _uiState.value.ocrEditableTimes
+    val parsed = mutableMapOf<PrayerType, Int>()
+    for (type in PrayerType.entries) {
+      val text = map[type]
+      val mins = text?.let { parseHhMmToMinutes(it) }
+      if (mins == null) {
+        _uiState.update {
+          it.copy(statusMessage = "يرجى التأكد من صيغة الوقت لـ ${type.labelAr} (مثال: 05:15)")
+        }
+        return null
+      }
+      parsed[type] = mins
+    }
+    return parsed
+  }
+
+  private fun parseHhMmToMinutes(text: String): Int? {
+    val clean = PrayerTableOcrParser.normalizeDigits(text).trim()
+    val parts = clean.split(":", ".")
+    if (parts.size != 2) return null
+    val h = parts[0].toIntOrNull() ?: return null
+    val m = parts[1].toIntOrNull() ?: return null
+    if (h !in 0..23 || m !in 0..59) return null
+    return h * 60 + m
+  }
+
+  private fun applyAndPersistSettings(updated: AppSettings, message: String? = null) {
+    repository.saveSettings(updated)
+    val schedule = repository.getScheduleForDate(AlgeriaPrayerEngine.algeriaCalendarToday(), updated)
+    _uiState.update {
+      it.copy(
+        settings = updated,
+        todaySchedule = schedule,
+        statusMessage = message ?: it.statusMessage,
+      )
+    }
+    _countdown.value = computeCountdown(schedule)
+    AdhanAlarmScheduler.scheduleNextAdhan(appContext)
+  }
+
+  private fun computeCountdown(schedule: PrayerSchedule): CountdownInfo {
+    val now = AlgeriaPrayerEngine.algeriaCalendarToday()
+    val nowSec = now.get(Calendar.HOUR_OF_DAY) * 3600 +
+      now.get(Calendar.MINUTE) * 60 +
+      now.get(Calendar.SECOND)
+
+    val entries = schedule.entries
+    var nextEntry = entries.firstOrNull { it.adjustedMinutes * 60 > nowSec }
+    val prevEntry: PrayerEntry?
+    val diffSec: Int
+
+    if (nextEntry != null) {
+      val nextIdx = entries.indexOf(nextEntry)
+      prevEntry = if (nextIdx > 0) entries[nextIdx - 1] else entries.last()
+      diffSec = (nextEntry.adjustedMinutes * 60) - nowSec
+    } else {
+      nextEntry = entries.first()
+      prevEntry = entries.last()
+      diffSec = (24 * 3600 - nowSec) + (nextEntry.adjustedMinutes * 60)
+    }
+
+    val spanSec = if (nextEntry.adjustedMinutes > prevEntry.adjustedMinutes) {
+      (nextEntry.adjustedMinutes - prevEntry.adjustedMinutes) * 60
+    } else {
+      ((24 * 60 - prevEntry.adjustedMinutes) + nextEntry.adjustedMinutes) * 60
+    }.coerceAtLeast(1)
+
+    val elapsed = (spanSec - diffSec).coerceIn(0, spanSec)
+    val progress = (elapsed.toFloat() / spanSec.toFloat()).coerceIn(0f, 1f)
+
+    val h = diffSec / 3600
+    val m = (diffSec % 3600) / 60
+    val s = diffSec % 60
+    val remainingText = String.format(Locale.US, "%02d:%02d:%02d", h, m, s)
+
+    return CountdownInfo(
+      nextPrayer = nextEntry.type,
+      nextPrayerTime = nextEntry.formattedTime,
+      remainingText = remainingText,
+      progress = progress,
+    )
+  }
+}

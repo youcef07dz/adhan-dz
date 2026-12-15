@@ -1,0 +1,6 @@
+{
+  "summary":  "Comprehensive implementation plan for the lightweight Algeria Adhan Android app covering 58-wilaya prayer times (offline DB, online Ministry/AlAdhan cache, astronomical calculation), manual/auto offsets, built-in & custom Muezzin audio, offline ML Kit table OCR from camera/gallery, background exact alarms with foreground playback, battery optimization exemption controls, and dual Emerald-Gold / Minimal themes.",
+  "updatedAt":  "2026-12-15T18:14:53.193824937Z",
+  "requestFeedback":  true,
+  "userFacing":  true
+}

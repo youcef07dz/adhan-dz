@@ -1,0 +1,164 @@
+package com.example.data
+
+import android.content.Context
+import com.example.data.model.AppSettings
+import com.example.data.model.AudioMode
+import com.example.data.model.DarkModeOption
+import com.example.data.model.DataSourceMode
+import com.example.data.model.PrayerType
+import com.example.data.model.ThemeStyle
+import org.json.JSONObject
+
+class PrefsStorage(context: Context) {
+  private val prefs = context.getSharedPreferences("adhan_algeria_prefs", Context.MODE_PRIVATE)
+
+  fun loadSettings(): AppSettings {
+    val wilaya = prefs.getString(KEY_WILAYA, "16") ?: "16"
+    val source = runCatching {
+      DataSourceMode.valueOf(prefs.getString(KEY_SOURCE, DataSourceMode.OFFLINE_DB.name)!!)
+    }.getOrDefault(DataSourceMode.OFFLINE_DB)
+    val globalOffset = prefs.getInt(KEY_GLOBAL_OFFSET, 0)
+
+    val perPrayerOffsets = PrayerType.entries.associateWith { type ->
+      prefs.getInt("${KEY_OFFSET_PREFIX}${type.key}", 0)
+    }
+    val adhanEnabled = PrayerType.entries.associateWith { type ->
+      prefs.getBoolean("${KEY_ENABLED_PREFIX}${type.key}", type.isAdhanPrayer)
+    }
+    val audioMode = runCatching {
+      AudioMode.valueOf(prefs.getString(KEY_AUDIO_MODE, AudioMode.BUILT_IN.name)!!)
+    }.getOrDefault(AudioMode.BUILT_IN)
+    val themeStyle = runCatching {
+      ThemeStyle.valueOf(prefs.getString(KEY_THEME_STYLE, ThemeStyle.EMERALD_GOLD.name)!!)
+    }.getOrDefault(ThemeStyle.EMERALD_GOLD)
+    val darkMode = runCatching {
+      DarkModeOption.valueOf(prefs.getString(KEY_DARK_MODE, DarkModeOption.SYSTEM.name)!!)
+    }.getOrDefault(DarkModeOption.SYSTEM)
+
+    return AppSettings(
+      wilayaCode = wilaya,
+      dataSource = source,
+      globalOffsetMinutes = globalOffset,
+      perPrayerOffsets = perPrayerOffsets,
+      adhanEnabled = adhanEnabled,
+      audioMode = audioMode,
+      selectedMuezzinId = prefs.getString(KEY_MUEZZIN_ID, null),
+      customAudioUri = prefs.getString(KEY_CUSTOM_AUDIO_URI, null),
+      customAudioLabel = prefs.getString(KEY_CUSTOM_AUDIO_LABEL, null),
+      fajrCustomAudioUri = prefs.getString(KEY_FAJR_AUDIO_URI, null),
+      fajrCustomAudioLabel = prefs.getString(KEY_FAJR_AUDIO_LABEL, null),
+      themeStyle = themeStyle,
+      darkMode = darkMode,
+      adhanNotificationsEnabled = prefs.getBoolean(KEY_NOTIF_ENABLED, true),
+      lastOnlineSyncText = prefs.getString(KEY_LAST_SYNC_TEXT, null),
+    )
+  }
+
+  fun saveSettings(settings: AppSettings) {
+    prefs.edit().apply {
+      putString(KEY_WILAYA, settings.wilayaCode)
+      putString(KEY_SOURCE, settings.dataSource.name)
+      putInt(KEY_GLOBAL_OFFSET, settings.globalOffsetMinutes)
+      settings.perPrayerOffsets.forEach { (type, value) ->
+        putInt("${KEY_OFFSET_PREFIX}${type.key}", value)
+      }
+      settings.adhanEnabled.forEach { (type, enabled) ->
+        putBoolean("${KEY_ENABLED_PREFIX}${type.key}", enabled)
+      }
+      putString(KEY_AUDIO_MODE, settings.audioMode.name)
+      putString(KEY_MUEZZIN_ID, settings.selectedMuezzinId)
+      putString(KEY_CUSTOM_AUDIO_URI, settings.customAudioUri)
+      putString(KEY_CUSTOM_AUDIO_LABEL, settings.customAudioLabel)
+      putString(KEY_FAJR_AUDIO_URI, settings.fajrCustomAudioUri)
+      putString(KEY_FAJR_AUDIO_LABEL, settings.fajrCustomAudioLabel)
+      putString(KEY_THEME_STYLE, settings.themeStyle.name)
+      putString(KEY_DARK_MODE, settings.darkMode.name)
+      putBoolean(KEY_NOTIF_ENABLED, settings.adhanNotificationsEnabled)
+      putString(KEY_LAST_SYNC_TEXT, settings.lastOnlineSyncText)
+    }.apply()
+  }
+
+  fun saveOnlineMonthCache(wilayaCode: String, yearMonth: String, monthMap: Map<String, Map<PrayerType, Int>>) {
+    val root = JSONObject()
+    monthMap.forEach { (dateKey, times) ->
+      val dayObj = JSONObject()
+      times.forEach { (type, min) -> dayObj.put(type.key, min) }
+      root.put(dateKey, dayObj)
+    }
+    prefs.edit()
+      .putString("${KEY_ONLINE_CACHE_PREFIX}${wilayaCode}_$yearMonth", root.toString())
+      .apply()
+  }
+
+  fun loadOnlineDayCache(wilayaCode: String, dateKey: String): Map<PrayerType, Int>? {
+    val yearMonth = dateKey.take(7) // YYYY-MM
+    val raw = prefs.getString("${KEY_ONLINE_CACHE_PREFIX}${wilayaCode}_$yearMonth", null) ?: return null
+    return runCatching {
+      val root = JSONObject(raw)
+      if (!root.has(dateKey)) return null
+      val dayObj = root.getJSONObject(dateKey)
+      PrayerType.entries.associateWith { type -> dayObj.getInt(type.key) }
+    }.getOrNull()
+  }
+
+  fun saveOcrImportedSchedule(times: Map<PrayerType, Int>) {
+    val obj = JSONObject()
+    times.forEach { (type, mins) -> obj.put(type.key, mins) }
+    prefs.edit()
+      .putString(KEY_OCR_SCHEDULE, obj.toString())
+      .remove(KEY_OCR_MONTHLY_SCHEDULE)
+      .apply()
+  }
+
+  fun saveOcrMonthlySchedule(daysMap: Map<Int, Map<PrayerType, Int>>) {
+    val root = JSONObject()
+    daysMap.forEach { (day, times) ->
+      val obj = JSONObject()
+      times.forEach { (type, mins) -> obj.put(type.key, mins) }
+      root.put(day.toString(), obj)
+    }
+    prefs.edit().putString(KEY_OCR_MONTHLY_SCHEDULE, root.toString()).apply()
+  }
+
+  fun loadOcrImportedSchedule(dayOfMonth: Int? = null): Map<PrayerType, Int>? {
+    if (dayOfMonth != null) {
+      val monthlyRaw = prefs.getString(KEY_OCR_MONTHLY_SCHEDULE, null)
+      if (monthlyRaw != null) {
+        val fromMonth = runCatching {
+          val root = JSONObject(monthlyRaw)
+          if (root.has(dayOfMonth.toString())) {
+            val obj = root.getJSONObject(dayOfMonth.toString())
+            PrayerType.entries.associateWith { type -> obj.getInt(type.key) }
+          } else null
+        }.getOrNull()
+        if (fromMonth != null) return fromMonth
+      }
+    }
+    val raw = prefs.getString(KEY_OCR_SCHEDULE, null) ?: return null
+    return runCatching {
+      val obj = JSONObject(raw)
+      PrayerType.entries.associateWith { type -> obj.getInt(type.key) }
+    }.getOrNull()
+  }
+
+  private companion object {
+    const val KEY_WILAYA = "wilaya_code"
+    const val KEY_SOURCE = "data_source"
+    const val KEY_GLOBAL_OFFSET = "global_offset"
+    const val KEY_OFFSET_PREFIX = "offset_"
+    const val KEY_ENABLED_PREFIX = "enabled_"
+    const val KEY_AUDIO_MODE = "audio_mode"
+    const val KEY_MUEZZIN_ID = "selected_muezzin_id"
+    const val KEY_CUSTOM_AUDIO_URI = "custom_audio_uri"
+    const val KEY_CUSTOM_AUDIO_LABEL = "custom_audio_label"
+    const val KEY_FAJR_AUDIO_URI = "fajr_audio_uri"
+    const val KEY_FAJR_AUDIO_LABEL = "fajr_audio_label"
+    const val KEY_THEME_STYLE = "theme_style"
+    const val KEY_DARK_MODE = "dark_mode"
+    const val KEY_NOTIF_ENABLED = "notif_enabled"
+    const val KEY_LAST_SYNC_TEXT = "last_sync_text"
+    const val KEY_ONLINE_CACHE_PREFIX = "online_cache_"
+    const val KEY_OCR_SCHEDULE = "ocr_imported_schedule"
+    const val KEY_OCR_MONTHLY_SCHEDULE = "ocr_monthly_schedule"
+  }
+}

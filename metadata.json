@@ -1,0 +1,6 @@
+{
+  "name": "أذان الجزائر",
+  "description": "تطبيق خفيف لمواقيت الصلاة والأذان في ولايات الجزائر الـ 58 مع دعم قراءة جداول المواقيت محلياً والعمل في الخلفية",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

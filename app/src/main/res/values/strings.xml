@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">أذان الجزائر</string>
+    <string name="tab_prayers">المواقيت</string>
+    <string name="tab_scanner">الماسح</string>
+    <string name="tab_wilayas">الولايات</string>
+    <string name="tab_settings">الإعدادات</string>
+    <string name="prayer_fajr">الفجر</string>
+    <string name="prayer_sunrise">الشروق</string>
+    <string name="prayer_dhuhr">الظهر</string>
+    <string name="prayer_asr">العصر</string>
+    <string name="prayer_maghrib">المغرب</string>
+    <string name="prayer_isha">العشاء</string>
+    <string name="adhan_channel_name">تنبيهات الأذان</string>
+    <string name="adhan_channel_desc">تشغيل صوت المؤذن وتنبيهات أوقات الصلاة في الخلفية</string>
+    <string name="stop_adhan">إيقاف الأذان</string>
+    <string name="adhan_now">حان الآن موعد أذان %1$s</string>
+</resources>
