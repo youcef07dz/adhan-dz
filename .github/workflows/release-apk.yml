@@ -53,17 +53,18 @@ jobs:
           fi
           ./gradlew :app:assembleFullRelease :app:assembleLiteRelease --no-daemon
 
-          FULL_APK="app/build/outputs/apk/full/release/app-full-release.apk"
-          LITE_APK="app/build/outputs/apk/lite/release/app-lite-release.apk"
           TAG="${GITHUB_REF_NAME}"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             TAG="${{ inputs.tag_name }}"
           fi
           mkdir -p release-assets
-          cp "$FULL_APK" "release-assets/AdhanAlgeria-full-${TAG}.apk"
-          cp "$LITE_APK" "release-assets/AdhanAlgeria-lite-${TAG}.apk"
-          cp "$FULL_APK" "release-assets/AdhanAlgeria-full-latest.apk"
-          cp "$LITE_APK" "release-assets/AdhanAlgeria-lite-latest.apk"
+          # 4 ABI APKs + 1 universal per flavor (no duplicate names)
+          for flavor in full lite; do
+            for apk in app/build/outputs/apk/${flavor}/release/app-${flavor}-*-release.apk; do
+              abi=$(basename "$apk" | sed -E "s/^app-${flavor}-(.+)-release\\.apk$/\\1/")
+              cp "$apk" "release-assets/AdhanAlgeria-${flavor}-${abi}-${TAG}.apk"
+            done
+          done
           echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
 
       - name: Publish GitHub Release with APKs
