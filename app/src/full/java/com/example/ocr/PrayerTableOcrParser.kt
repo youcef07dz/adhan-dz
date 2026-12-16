@@ -47,24 +47,33 @@ object PrayerTableOcrParser {
   private suspend fun recognizeText(image: InputImage): Text =
     suspendCancellableCoroutine { cont ->
       val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-      recognizer.process(image)
-        .addOnSuccessListener { result ->
-          recognizer.close()
-          if (cont.isActive) cont.resume(result)
+      cont.invokeOnCancellation { runCatching { recognizer.close() } }
+      runCatching { recognizer.process(image) } // catch sync ML Kit NPEs (e.g. null internal getClass)
+        .onSuccess { task ->
+          task.addOnSuccessListener { result ->
+            runCatching { recognizer.close() }
+            if (cont.isActive) {
+              if (result != null) cont.resume(result) else cont.resumeWithException(IllegalStateException("OCR returned no result"))
+            }
+          }.addOnFailureListener { error ->
+            runCatching { recognizer.close() }
+            if (cont.isActive) cont.resumeWithException(error)
+          }
         }
-        .addOnFailureListener { error ->
-          recognizer.close()
-          if (cont.isActive) cont.resumeWithException(error)
+        .onFailure { e ->
+          runCatching { recognizer.close() }
+          if (cont.isActive) cont.resumeWithException(e)
         }
     }
 
   fun parseVisionText(visionText: Text): OcrParsedTable {
-    val lines = visionText.textBlocks.flatMap { it.lines }
+    val blocks = visionText.textBlocks ?: emptyList()
+    val lines = blocks.flatMap { it.lines ?: emptyList() }
     val tokens = lines.mapNotNull { line ->
       val box = line.boundingBox ?: return@mapNotNull null
-      PositionedToken(text = normalizeDigits(line.text), box = box)
+      PositionedToken(text = normalizeDigits(line.text.orEmpty()), box = box)
     }
-    return parseTokens(tokens, visionText.text)
+    return parseTokens(tokens, visionText.text.orEmpty())
   }
 
   /**
