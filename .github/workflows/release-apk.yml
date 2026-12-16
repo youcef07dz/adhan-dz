@@ -58,11 +58,11 @@ jobs:
             TAG="${{ inputs.tag_name }}"
           fi
           mkdir -p release-assets
-          # 4 ABI APKs + 1 universal per flavor (no duplicate names)
+          # 4 ABI APKs + 1 universal per flavor (stable names, no duplicates)
           for flavor in full lite; do
             for apk in app/build/outputs/apk/${flavor}/release/app-${flavor}-*-release.apk; do
               abi=$(basename "$apk" | sed -E "s/^app-${flavor}-(.+)-release\\.apk$/\\1/")
-              cp "$apk" "release-assets/AdhanAlgeria-${flavor}-${abi}-${TAG}.apk"
+              cp "$apk" "release-assets/AdhanAlgeria-${flavor}-${abi}.apk"
             done
           done
           echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
