@@ -20,6 +20,17 @@ import com.example.R
 import com.example.data.MuezzinAudioStore
 import com.example.data.PrefsStorage
 import com.example.data.model.AudioMode
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+object AdhanPlaybackState {
+  private val _isPlaying = MutableStateFlow(false)
+  val isPlaying: StateFlow<Boolean> = _isPlaying
+
+  internal fun setPlaying(value: Boolean) {
+    _isPlaying.value = value
+  }
+}
 
 class AdhanPlaybackService : Service() {
   private var mediaPlayer: MediaPlayer? = null
@@ -49,6 +60,7 @@ class AdhanPlaybackService : Service() {
       startForeground(NOTIFICATION_ID, notification)
     }
 
+    AdhanPlaybackState.setPlaying(true)
     playAdhanAudio(isFajr = isFajr, isTest = isTest)
     return START_NOT_STICKY
   }
@@ -192,12 +204,14 @@ class AdhanPlaybackService : Service() {
 
   private fun stopPlaybackAndSelf() {
     releasePlayer()
+    AdhanPlaybackState.setPlaying(false)
     ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
     stopSelf()
   }
 
   override fun onDestroy() {
     releasePlayer()
+    AdhanPlaybackState.setPlaying(false)
     super.onDestroy()
   }
 

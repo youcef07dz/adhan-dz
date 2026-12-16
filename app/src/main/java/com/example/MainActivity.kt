@@ -58,6 +58,7 @@ import com.example.ui.AppTab
 import com.example.ui.PrayerViewModel
 import com.example.ui.screens.HomePrayersScreen
 import com.example.ui.screens.ScannerScreen
+import com.example.BuildConfig
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.WilayasScreen
 import com.example.ui.theme.AdhanAlgeriaTheme
@@ -119,6 +120,8 @@ private fun AdhanAlgeriaAppShell(viewModel: PrayerViewModel) {
     viewModel.clearMessage()
   }
 
+  val tabs = AppTab.entries.filter { BuildConfig.HAS_OCR || it != AppTab.SCANNER }
+
   BackHandler(enabled = state.currentTab != AppTab.PRAYERS) {
     viewModel.selectTab(AppTab.PRAYERS)
   }
@@ -154,7 +157,7 @@ private fun AdhanAlgeriaAppShell(viewModel: PrayerViewModel) {
       bottomBar = {
         if (!isExpanded) {
           NavigationBar {
-            AppTab.entries.forEach { tab ->
+            tabs.forEach { tab ->
               val selected = state.currentTab == tab
               NavigationBarItem(
                 selected = selected,
@@ -182,7 +185,7 @@ private fun AdhanAlgeriaAppShell(viewModel: PrayerViewModel) {
       ) {
         if (isExpanded) {
           NavigationRail {
-            AppTab.entries.forEach { tab ->
+            tabs.forEach { tab ->
               val selected = state.currentTab == tab
               NavigationRailItem(
                 selected = selected,
@@ -215,17 +218,19 @@ private fun AdhanAlgeriaAppShell(viewModel: PrayerViewModel) {
               modifier = contentMod,
             )
 
-            AppTab.SCANNER -> ScannerScreen(
-              state = state,
-              onImageReady = viewModel::scanTableImage,
-              onSelectRow = viewModel::selectOcrRow,
-              onAdjustEditableTime = viewModel::adjustOcrEditableTime,
-              onEditTimeText = viewModel::setOcrEditableTimeText,
-              onApplySingleDay = viewModel::applyOcrSingleDay,
-              onApplyFullMonth = viewModel::applyOcrFullMonth,
-              onClearScan = viewModel::clearOcrResult,
-              modifier = contentMod,
-            )
+            AppTab.SCANNER -> if (BuildConfig.HAS_OCR) {
+              ScannerScreen(
+                state = state,
+                onImageReady = viewModel::scanTableImage,
+                onSelectRow = viewModel::selectOcrRow,
+                onAdjustEditableTime = viewModel::adjustOcrEditableTime,
+                onEditTimeText = viewModel::setOcrEditableTimeText,
+                onApplySingleDay = viewModel::applyOcrSingleDay,
+                onApplyFullMonth = viewModel::applyOcrFullMonth,
+                onClearScan = viewModel::clearOcrResult,
+                modifier = contentMod,
+              )
+            }
 
             AppTab.WILAYAS -> WilayasScreen(
               selectedWilayaCode = state.settings.wilayaCode,

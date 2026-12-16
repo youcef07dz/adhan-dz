@@ -24,6 +24,7 @@ class PrayerRepository(private val storage: PrefsStorage) {
     var resolvedSource = settings.dataSource
     var isCachedFallback = false
 
+    // Source state machine (mode + cached availability): OFFLINE_DB / ASTRONOMICAL / ONLINE_API(cached|fallback) / OCR_IMPORTED(found|fallback)
     val baseTimes: Map<PrayerType, Int> = when (settings.dataSource) {
       DataSourceMode.OFFLINE_DB -> {
         AlgeriaPrayerEngine.calculateBaseMinutes(wilaya, year, month, day, applyMinistryCalibration = true)

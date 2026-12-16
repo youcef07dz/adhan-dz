@@ -9,6 +9,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.adhan.AdhanAlarmScheduler
 import com.example.adhan.AdhanPlaybackService
+import com.example.adhan.AdhanPlaybackState
 import com.example.data.AlgeriaPrayerEngine
 import com.example.data.MuezzinAudioStore
 import com.example.data.PrayerRepository
@@ -50,6 +51,15 @@ data class CountdownInfo(
   val progress: Float,
 )
 
+sealed interface ScanState {
+  data object Idle : ScanState
+  data object Scanning : ScanState
+  data class Review(
+    val result: OcrParsedTable,
+    val editableTimes: Map<PrayerType, String>,
+  ) : ScanState
+}
+
 @Immutable
 data class MainUiState(
   val currentTab: AppTab = AppTab.PRAYERS,
@@ -61,12 +71,10 @@ data class MainUiState(
     ignoringBatteryOptimizations = false,
   ),
   val isSyncingOnline: Boolean = false,
-  val isScanningImage: Boolean = false,
-  val ocrResult: OcrParsedTable? = null,
-  val ocrEditableTimes: Map<PrayerType, String> = emptyMap(),
+  val scanState: ScanState = ScanState.Idle,
   val hasOcrSaved: Boolean = false,
   val statusMessage: String? = null,
-  val isTestingAudio: Boolean = false,
+  val isAdhanPlaying: Boolean = false,
   val downloadedMuezzinIds: Set<String> = emptySet(),
   val downloadingMuezzinId: String? = null,
 )
@@ -97,6 +105,15 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
     _countdown.value = computeCountdown(todaySchedule)
     AdhanAlarmScheduler.scheduleNextAdhan(appContext)
     startTicker()
+    observePlaybackState()
+  }
+
+  private fun observePlaybackState() {
+    viewModelScope.launch {
+      AdhanPlaybackState.isPlaying.collect { playing ->
+        _uiState.update { it.copy(isAdhanPlaying = playing) }
+      }
+    }
   }
 
   private fun startTicker() {
@@ -308,17 +325,15 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
   fun testAdhanAudio(isFajr: Boolean = false) {
     val intent = Intent(appContext, AdhanPlaybackService::class.java).apply {
       action = AdhanPlaybackService.ACTION_PLAY
-      putExtra(AdhanPlaybackService.EXTRA_PRAYER_NAME, if (isFajr) "تجربة الفجر" else "تجربة")
+      putExtra(AdhanPlaybackService.EXTRA_PRAYER_NAME, if (isFajr) "????? ?????" else "?????")
       putExtra(AdhanPlaybackService.EXTRA_IS_TEST, true)
       putExtra(AdhanPlaybackService.EXTRA_IS_FAJR, isFajr)
     }
     ContextCompat.startForegroundService(appContext, intent)
-    _uiState.update { it.copy(isTestingAudio = true) }
   }
 
   fun stopAdhanAudio() {
     AdhanPlaybackService.stop(appContext)
-    _uiState.update { it.copy(isTestingAudio = false) }
   }
 
   fun setThemeStyle(style: ThemeStyle) {
@@ -333,7 +348,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
 
   fun scanTableImage(uri: Uri) {
     viewModelScope.launch {
-      _uiState.update { it.copy(isScanningImage = true, statusMessage = null) }
+      _uiState.update { it.copy(scanState = ScanState.Scanning, statusMessage = null) }
       val result = PrayerTableOcrParser.scanImageUri(appContext, uri)
       result.onSuccess { parsed ->
         val editable = parsed.detectedTimes.ifEmpty {
@@ -342,17 +357,15 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
         }
         _uiState.update {
           it.copy(
-            isScanningImage = false,
-            ocrResult = parsed,
-            ocrEditableTimes = editable,
+            scanState = ScanState.Review(result = parsed, editableTimes = editable),
             statusMessage = parsed.confidenceNote
           )
         }
       }.onFailure { err ->
         _uiState.update {
           it.copy(
-            isScanningImage = false,
-            statusMessage = "تعذر قراءة الصورة: ${err.localizedMessage ?: "خطأ غير متوقع"}"
+            scanState = ScanState.Idle,
+            statusMessage = "فشل قراءة الصورة: ${err.localizedMessage ?: "خطأ غير معروف"}"
           )
         }
       }
@@ -360,34 +373,34 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
   }
 
   fun selectOcrRow(index: Int) {
-    val result = _uiState.value.ocrResult ?: return
-    val row = result.rows.getOrNull(index) ?: return
+    val review = _uiState.value.scanState as? ScanState.Review ?: return
+    val row = review.result.rows.getOrNull(index) ?: return
     val formatted = row.timesMinutes.mapValues { (_, mins) -> PrayerEntry.formatMinutes(mins) }
     _uiState.update {
       it.copy(
-        ocrResult = result.copy(selectedRowIndex = index, detectedTimes = formatted),
-        ocrEditableTimes = formatted,
+        scanState = ScanState.Review(
+          result = review.result.copy(selectedRowIndex = index, detectedTimes = formatted),
+          editableTimes = formatted,
+        )
       )
     }
   }
 
   fun adjustOcrEditableTime(prayerType: PrayerType, deltaMinutes: Int) {
-    val currentStr = _uiState.value.ocrEditableTimes[prayerType] ?: "05:00"
+    val review = _uiState.value.scanState as? ScanState.Review ?: return
+    val currentStr = review.editableTimes[prayerType] ?: "05:00"
     val mins = parseHhMmToMinutes(currentStr) ?: 300
     val updated = PrayerEntry.formatMinutes(mins + deltaMinutes)
-    _uiState.update { state ->
-      val nextMap = state.ocrEditableTimes.toMutableMap()
-      nextMap[prayerType] = updated
-      state.copy(ocrEditableTimes = nextMap)
-    }
+    val nextMap = review.editableTimes.toMutableMap()
+    nextMap[prayerType] = updated
+    _uiState.update { it.copy(scanState = ScanState.Review(review.result, nextMap)) }
   }
 
   fun setOcrEditableTimeText(prayerType: PrayerType, value: String) {
-    _uiState.update { state ->
-      val nextMap = state.ocrEditableTimes.toMutableMap()
-      nextMap[prayerType] = value
-      state.copy(ocrEditableTimes = nextMap)
-    }
+    val review = _uiState.value.scanState as? ScanState.Review ?: return
+    val nextMap = review.editableTimes.toMutableMap()
+    nextMap[prayerType] = value
+    _uiState.update { it.copy(scanState = ScanState.Review(review.result, nextMap)) }
   }
 
   fun applyOcrSingleDay() {
@@ -396,16 +409,16 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
     _uiState.update { it.copy(hasOcrSaved = true) }
     applyAndPersistSettings(
       updated,
-      message = "تم اعتماد المواقيت المستخرجة وتحديث منبّهات الأذان"
+      message = "?? ?????? ???????? ????????? ?????? ??????? ??????"
     )
     selectTab(AppTab.PRAYERS)
   }
 
   fun applyOcrFullMonth() {
-    val ocr = _uiState.value.ocrResult ?: return
+    val review = _uiState.value.scanState as? ScanState.Review ?: return
     val fallback = parseEditableTimesMap() ?: return
     val daysMap = mutableMapOf<Int, Map<PrayerType, Int>>()
-    ocr.rows.forEachIndexed { idx, row ->
+    review.result.rows.forEachIndexed { idx, row ->
       val dayKey = row.dayNumber ?: (idx + 1)
       if (row.timesMinutes.size >= 5) {
         daysMap[dayKey] = row.timesMinutes
@@ -419,24 +432,23 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
     _uiState.update { it.copy(hasOcrSaved = true) }
     applyAndPersistSettings(
       updated,
-      message = "تم استيراد الجدول الشهري (${daysMap.size} يوماً) وتفعيل الأذان"
+      message = "?? ??????? ?????? ?????? (${daysMap.size} ?????) ?????? ??????"
     )
     selectTab(AppTab.PRAYERS)
   }
 
   fun clearOcrResult() {
-    _uiState.update { it.copy(ocrResult = null, ocrEditableTimes = emptyMap()) }
+    _uiState.update { it.copy(scanState = ScanState.Idle) }
   }
 
   private fun parseEditableTimesMap(): Map<PrayerType, Int>? {
-    val map = _uiState.value.ocrEditableTimes
+    val review = _uiState.value.scanState as? ScanState.Review ?: return null
     val parsed = mutableMapOf<PrayerType, Int>()
     for (type in PrayerType.entries) {
-      val text = map[type]
-      val mins = text?.let { parseHhMmToMinutes(it) }
+      val mins = review.editableTimes[type]?.let { parseHhMmToMinutes(it) }
       if (mins == null) {
         _uiState.update {
-          it.copy(statusMessage = "يرجى التأكد من صيغة الوقت لـ ${type.labelAr} (مثال: 05:15)")
+          it.copy(statusMessage = "???? ?????? ?? ??? ????? ?? ${type.labelAr} (????: 05:15)")
         }
         return null
       }

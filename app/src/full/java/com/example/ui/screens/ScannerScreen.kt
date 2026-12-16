@@ -184,7 +184,10 @@ fun ScannerScreen(
       }
     }
 
-    if (state.isScanningImage) {
+    val review = state.scanState as? com.example.ui.ScanState.Review
+    val isScanning = state.scanState is com.example.ui.ScanState.Scanning
+
+    if (isScanning) {
       item(key = "scanning_progress") {
         Card(
           colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -208,8 +211,8 @@ fun ScannerScreen(
       }
     }
 
-    val ocr = state.ocrResult
-    if (ocr != null && !state.isScanningImage) {
+    if (review != null) {
+      val ocr = review.result
       item(key = "ocr_review_header") {
         Card(
           colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -266,7 +269,7 @@ fun ScannerScreen(
             }
 
             PrayerType.entries.forEach { type ->
-              val currentVal = state.ocrEditableTimes[type] ?: ""
+              val currentVal = review.editableTimes[type] ?: ""
               Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -343,7 +346,7 @@ fun ScannerScreen(
           }
         }
       }
-    } else if (!state.isScanningImage) {
+    } else if (!isScanning) {
       item(key = "scanner_tips") {
         Card(
           colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),

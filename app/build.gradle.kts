@@ -40,6 +40,20 @@ android {
     }
   }
 
+  flavorDimensions += "ocr"
+  productFlavors {
+    create("full") {
+      dimension = "ocr"
+      buildConfigField("boolean", "HAS_OCR", "true")
+    }
+    create("lite") {
+      dimension = "ocr"
+      applicationIdSuffix = ".lite"
+      versionNameSuffix = "-lite"
+      buildConfigField("boolean", "HAS_OCR", "false")
+    }
+  }
+
   buildTypes {
     release {
       isCrunchPngs = true
@@ -123,7 +137,7 @@ dependencies {
   // implementation(libs.okhttp)
   // implementation(libs.play.services.location)
   // implementation(libs.retrofit)
-  implementation(libs.mlkit.text.recognition)
+  "fullImplementation"(libs.mlkit.text.recognition)
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
   testImplementation(libs.androidx.junit)

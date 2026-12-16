@@ -23,6 +23,7 @@ import java.util.Calendar
 object AdhanAlarmScheduler {
   private const val REQUEST_CODE_NEXT_ADHAN = 1901
 
+  // Alarm state machine: DISABLED -> (no alarm) | ENABLED -> (no enabled prayer => no alarm) | ENABLED -> SCHEDULED(exact|inexact)
   fun scheduleNextAdhan(context: Context) {
     val storage = PrefsStorage(context)
     val repo = PrayerRepository(storage)

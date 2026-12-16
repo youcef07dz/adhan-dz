@@ -372,10 +372,10 @@ fun SettingsScreen(
           }
 
           CookedPrimaryButton(
-            text = if (state.isTestingAudio) "إيقاف" else "تجربة الصوت",
-            iconRes = if (state.isTestingAudio) R.drawable.ic_stop else R.drawable.ic_adhan_on,
+            text = if (state.isAdhanPlaying) "إيقاف" else "تجربة الصوت",
+            iconRes = if (state.isAdhanPlaying) R.drawable.ic_stop else R.drawable.ic_adhan_on,
             isEmerald = isEmerald,
-            onClick = { if (state.isTestingAudio) onStopAudio() else onTestAudio() },
+            onClick = { if (state.isAdhanPlaying) onStopAudio() else onTestAudio() },
             modifier = Modifier
               .weight(1f)
               .defaultMinSize(minHeight = 48.dp)
@@ -440,7 +440,7 @@ fun SettingsScreen(
               }
 
               FilledTonalButton(
-                onClick = { if (state.isTestingAudio) onStopAudio() else onTestFajrAudio() },
+                onClick = { if (state.isAdhanPlaying) onStopAudio() else onTestFajrAudio() },
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                 modifier = Modifier
                   .weight(1f)
@@ -449,14 +449,14 @@ fun SettingsScreen(
               ) {
                 Icon(
                   painter = painterResource(
-                    id = if (state.isTestingAudio) R.drawable.ic_stop else R.drawable.ic_adhan_on
+                    id = if (state.isAdhanPlaying) R.drawable.ic_stop else R.drawable.ic_adhan_on
                   ),
                   contentDescription = null,
                   modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                  text = if (state.isTestingAudio) "إيقاف" else "تجربة الفجر",
+                  text = if (state.isAdhanPlaying) "إيقاف" else "تجربة الفجر",
                   maxLines = 1,
                   softWrap = false,
                   overflow = TextOverflow.Ellipsis,

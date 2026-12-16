@@ -107,7 +107,7 @@ fun HomePrayersScreen(
           sourceLabel = schedule.sourceUsed.labelAr,
           countdownFlow = countdownFlow,
           isEmerald = isEmerald,
-          isTestingAudio = state.isTestingAudio,
+          isAdhanPlaying = state.isAdhanPlaying,
           onOpenWilayas = onOpenWilayas,
           onTestAudio = onTestAudio,
           onStopAudio = onStopAudio,
@@ -166,7 +166,7 @@ private fun HeroCountdownCard(
   sourceLabel: String,
   countdownFlow: StateFlow<CountdownInfo?>,
   isEmerald: Boolean,
-  isTestingAudio: Boolean,
+  isAdhanPlaying: Boolean,
   onOpenWilayas: () -> Unit,
   onTestAudio: () -> Unit,
   onStopAudio: () -> Unit,
@@ -232,7 +232,7 @@ private fun HeroCountdownCard(
           shape = RoundedCornerShape(50),
           modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .clickable { if (isTestingAudio) onStopAudio() else onTestAudio() }
+            .clickable { if (isAdhanPlaying) onStopAudio() else onTestAudio() }
             .testTag("quick_test_adhan_button")
         ) {
           Row(
@@ -242,14 +242,14 @@ private fun HeroCountdownCard(
           ) {
             Icon(
               painter = painterResource(
-                id = if (isTestingAudio) R.drawable.ic_stop else R.drawable.ic_adhan_on
+                id = if (isAdhanPlaying) R.drawable.ic_stop else R.drawable.ic_adhan_on
               ),
               contentDescription = "صوت المؤذن",
               tint = onHero,
               modifier = Modifier.size(16.dp),
             )
             Text(
-              text = if (isTestingAudio) "إيقاف الصوت" else "تجربة الأذان",
+              text = if (isAdhanPlaying) "إيقاف الصوت" else "تجربة الأذان",
               style = MaterialTheme.typography.labelMedium,
               color = onHero,
               maxLines = 1,

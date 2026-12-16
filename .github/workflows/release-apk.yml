@@ -1,4 +1,4 @@
-name: Build and Release APK
+name: Build and Release APKs
 
 on:
   push:
@@ -31,55 +31,45 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Prepare signing keystore
-        run: |
-          if [ -f debug.keystore.base64 ]; then
-            base64 --decode debug.keystore.base64 > debug.keystore || rm -f debug.keystore
-          fi
-          if [ ! -s debug.keystore ]; then
-            keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
-          chmod +x gradlew
-
-      - name: Build APK
+      - name: Build release APKs (full + lite)
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          chmod +x gradlew
           if [ -n "$KEYSTORE_B64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "$KEYSTORE_B64" | base64 --decode > my-upload-key.jks
-            ./gradlew :app:assembleRelease
+            export KEYSTORE_PATH="$(pwd)/my-upload-key.jks"
           else
             keytool -genkeypair -noprompt \
               -keystore my-upload-key.jks \
-              -storepass android \
-              -alias upload \
-              -keypass android \
+              -storepass android -alias upload -keypass android \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=AdhanAlgeria,O=AdhanAlgeria,C=DZ"
-            KEYSTORE_PATH="$(pwd)/my-upload-key.jks" STORE_PASSWORD=android KEY_PASSWORD=android ./gradlew :app:assembleRelease
+            export KEYSTORE_PATH="$(pwd)/my-upload-key.jks"
+            export STORE_PASSWORD=android
+            export KEY_PASSWORD=android
           fi
-          APK_SRC="app/build/outputs/apk/release/app-release.apk"
+          ./gradlew :app:assembleFullRelease :app:assembleLiteRelease --no-daemon
+
+          FULL_APK="app/build/outputs/apk/full/release/app-full-release.apk"
+          LITE_APK="app/build/outputs/apk/lite/release/app-lite-release.apk"
           TAG="${GITHUB_REF_NAME}"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             TAG="${{ inputs.tag_name }}"
           fi
           mkdir -p release-assets
-          cp "$APK_SRC" "release-assets/AdhanAlgeria-${TAG}.apk"
-          cp "$APK_SRC" "release-assets/AdhanAlgeria-latest.apk"
+          cp "$FULL_APK" "release-assets/AdhanAlgeria-full-${TAG}.apk"
+          cp "$LITE_APK" "release-assets/AdhanAlgeria-lite-${TAG}.apk"
+          cp "$FULL_APK" "release-assets/AdhanAlgeria-full-latest.apk"
+          cp "$LITE_APK" "release-assets/AdhanAlgeria-lite-latest.apk"
           echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
 
-      - name: Publish GitHub Release with APK
+      - name: Publish GitHub Release with APKs
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.RELEASE_TAG }}
-          name: "أذان الجزائر ${{ env.RELEASE_TAG }}"
+          name: "Adhan Algeria ${{ env.RELEASE_TAG }}"
           generate_release_notes: true
           files: release-assets/*.apk
