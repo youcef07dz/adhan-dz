@@ -13,6 +13,8 @@ import com.example.adhan.AdhanPlaybackState
 import com.example.data.AlgeriaPrayerEngine
 import com.example.data.MuezzinAudioStore
 import com.example.data.PrayerRepository
+import com.example.data.UpdateChecker
+import com.example.data.UpdateInfo
 import com.example.data.PrefsStorage
 import com.example.data.model.AppSettings
 import com.example.data.model.AudioMode
@@ -77,6 +79,7 @@ data class MainUiState(
   val isAdhanPlaying: Boolean = false,
   val downloadedMuezzinIds: Set<String> = emptySet(),
   val downloadingMuezzinId: String? = null,
+  val updateAvailable: com.example.data.UpdateInfo? = null,
 )
 
 class PrayerViewModel(application: Application) : AndroidViewModel(application) {
@@ -106,7 +109,18 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
     AdhanAlarmScheduler.scheduleNextAdhan(appContext)
     startTicker()
     observePlaybackState()
+    checkForUpdate()
   }
+
+  private fun checkForUpdate() {
+    viewModelScope.launch {
+      val info = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { UpdateChecker.fetchIfDue(appContext) }
+      if (info != null) _uiState.update { it.copy(updateAvailable = info) }
+    }
+  }
+
+  fun dismissUpdate() { _uiState.update { it.copy(updateAvailable = null) } }
+  fun openUpdate() { _uiState.value.updateAvailable?.let { UpdateChecker.openDownload(appContext, it.url) } }
 
   private fun observePlaybackState() {
     viewModelScope.launch {
@@ -225,6 +239,25 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
     applyAndPersistSettings(current.copy(adhanNotificationsEnabled = enabled))
   }
 
+  fun setAdhanVolumePercent(value: Int) {
+    val v = value.coerceIn(10, 100)
+    val current = _uiState.value.settings
+    val updated = current.copy(adhanVolumePercent = v)
+    _uiState.update { it.copy(settings = updated) }
+    repository.saveSettings(updated)
+    if (AdhanPlaybackState.isPlaying.value) AdhanPlaybackService.setVolume(appContext, v)
+  }
+
+  fun setGentleAdhanRamp(enabled: Boolean) {
+    val current = _uiState.value.settings
+    applyAndPersistSettings(current.copy(gentleAdhanRamp = enabled))
+  }
+
+  fun setPreAdhanMinutes(minutes: Int) {
+    val current = _uiState.value.settings
+    applyAndPersistSettings(current.copy(preAdhanMinutes = minutes.coerceIn(0, 30)), message = if (minutes == 0) "تم إيقاف التنبيه قبل الأذان" else "سيصلك تنبيه قبل الأذان بـ $minutes دقائق")
+  }
+
   fun setAudioMode(mode: AudioMode) {
     val current = _uiState.value.settings
     applyAndPersistSettings(current.copy(audioMode = mode))
@@ -325,7 +358,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
   fun testAdhanAudio(isFajr: Boolean = false) {
     val intent = Intent(appContext, AdhanPlaybackService::class.java).apply {
       action = AdhanPlaybackService.ACTION_PLAY
-      putExtra(AdhanPlaybackService.EXTRA_PRAYER_NAME, if (isFajr) "????? ?????" else "?????")
+      putExtra(AdhanPlaybackService.EXTRA_PRAYER_NAME, if (isFajr) "الفجر (تجربة)" else "تجربة")
       putExtra(AdhanPlaybackService.EXTRA_IS_TEST, true)
       putExtra(AdhanPlaybackService.EXTRA_IS_FAJR, isFajr)
     }

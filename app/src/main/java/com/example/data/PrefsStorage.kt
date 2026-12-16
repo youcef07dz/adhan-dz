@@ -50,6 +50,9 @@ class PrefsStorage(context: Context) {
       themeStyle = themeStyle,
       darkMode = darkMode,
       adhanNotificationsEnabled = prefs.getBoolean(KEY_NOTIF_ENABLED, true),
+      adhanVolumePercent = prefs.getInt(KEY_ADHAN_VOLUME, 100).coerceIn(10, 100),
+      gentleAdhanRamp = prefs.getBoolean(KEY_GENTLE_RAMP, true),
+      preAdhanMinutes = prefs.getInt(KEY_PRE_ADHAN_MIN, 5).coerceIn(0, 30),
       lastOnlineSyncText = prefs.getString(KEY_LAST_SYNC_TEXT, null),
     )
   }
@@ -74,6 +77,9 @@ class PrefsStorage(context: Context) {
       putString(KEY_THEME_STYLE, settings.themeStyle.name)
       putString(KEY_DARK_MODE, settings.darkMode.name)
       putBoolean(KEY_NOTIF_ENABLED, settings.adhanNotificationsEnabled)
+      putInt(KEY_ADHAN_VOLUME, settings.adhanVolumePercent.coerceIn(10, 100))
+      putBoolean(KEY_GENTLE_RAMP, settings.gentleAdhanRamp)
+      putInt(KEY_PRE_ADHAN_MIN, settings.preAdhanMinutes.coerceIn(0, 30))
       putString(KEY_LAST_SYNC_TEXT, settings.lastOnlineSyncText)
     }.apply()
   }
@@ -141,6 +147,22 @@ class PrefsStorage(context: Context) {
     }.getOrNull()
   }
 
+  fun markUpdateCheckedNow() {
+    val now = System.currentTimeMillis()
+    prefs.edit().putLong(KEY_LAST_UPDATE_CHECK, now).apply()
+    if (prefs.getLong(KEY_FIRST_RUN_AT, 0L) == 0L) prefs.edit().putLong(KEY_FIRST_RUN_AT, now).apply()
+  }
+
+  fun shouldCheckForUpdate(now: Long = System.currentTimeMillis(), intervalMs: Long = 30L * 24 * 60 * 60 * 1000): Boolean {
+    val firstRun = prefs.getLong(KEY_FIRST_RUN_AT, 0L)
+    if (firstRun == 0L) { // first run: record, don't check
+      prefs.edit().putLong(KEY_FIRST_RUN_AT, now).apply()
+      return false
+    }
+    val last = prefs.getLong(KEY_LAST_UPDATE_CHECK, 0L)
+    return now - (if (last == 0L) firstRun else last) >= intervalMs
+  }
+
   private companion object {
     const val KEY_WILAYA = "wilaya_code"
     const val KEY_SOURCE = "data_source"
@@ -160,5 +182,10 @@ class PrefsStorage(context: Context) {
     const val KEY_ONLINE_CACHE_PREFIX = "online_cache_"
     const val KEY_OCR_SCHEDULE = "ocr_imported_schedule"
     const val KEY_OCR_MONTHLY_SCHEDULE = "ocr_monthly_schedule"
+    const val KEY_ADHAN_VOLUME = "adhan_volume_percent"
+    const val KEY_GENTLE_RAMP = "gentle_adhan_ramp"
+    const val KEY_PRE_ADHAN_MIN = "pre_adhan_minutes"
+    const val KEY_LAST_UPDATE_CHECK = "last_update_check"
+    const val KEY_FIRST_RUN_AT = "first_run_at"
   }
 }

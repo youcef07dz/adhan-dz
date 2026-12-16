@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -32,6 +33,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -118,6 +120,17 @@ private fun AdhanAlgeriaAppShell(viewModel: PrayerViewModel) {
     val msg = state.statusMessage ?: return@LaunchedEffect
     snackbarHostState.showSnackbar(msg)
     viewModel.clearMessage()
+  }
+
+  val update = state.updateAvailable
+  if (update != null) {
+    AlertDialog(
+      onDismissRequest = viewModel::dismissUpdate,
+      title = { Text("تحديث جديد متوفر (${update.versionName})") },
+      text = { Text(if (update.notes.isBlank()) "يوجد إصدار أحدث من التطبيق. اضغط تحميل لتثبيت النسخة المناسبة لهاتفك." else update.notes) },
+      confirmButton = { TextButton(onClick = { viewModel.openUpdate(); viewModel.dismissUpdate() }) { Text("تحميل التحديث") } },
+      dismissButton = { TextButton(onClick = viewModel::dismissUpdate) { Text("لاحقًا") } }
+    )
   }
 
   val tabs = AppTab.entries.filter { BuildConfig.HAS_OCR || it != AppTab.SCANNER }
@@ -246,6 +259,9 @@ private fun AdhanAlgeriaAppShell(viewModel: PrayerViewModel) {
               onSelectSource = viewModel::selectDataSource,
               onSyncOnline = viewModel::syncOnlineMonth,
               onToggleNotifications = viewModel::toggleAdhanNotifications,
+              onSetVolume = viewModel::setAdhanVolumePercent,
+              onToggleGentleRamp = viewModel::setGentleAdhanRamp,
+              onSetPreAdhanMinutes = viewModel::setPreAdhanMinutes,
               onSelectAudioMode = viewModel::setAudioMode,
               onSelectOrDownloadMuezzin = viewModel::selectOrDownloadMuezzin,
               onDeleteMuezzin = viewModel::deleteDownloadedMuezzin,

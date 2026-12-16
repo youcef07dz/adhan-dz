@@ -125,6 +125,9 @@ data class AppSettings(
   val themeStyle: ThemeStyle = ThemeStyle.EMERALD_GOLD,
   val darkMode: DarkModeOption = DarkModeOption.SYSTEM,
   val adhanNotificationsEnabled: Boolean = true,
+  val adhanVolumePercent: Int = 100,
+  val gentleAdhanRamp: Boolean = true,
+  val preAdhanMinutes: Int = 5,
   val lastOnlineSyncText: String? = null,
 )
 
