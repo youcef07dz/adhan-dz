@@ -130,6 +130,7 @@ data class AppSettings(
   val preAdhanMinutes: Int = 5,
   val stopAdhanByGesture: Boolean = true,
   val silentReminderWhenAdhanOff: Boolean = true,
+  val followSystemSoundProfile: Boolean = true,
   val specialDaysRemindersEnabled: Boolean = false,
   val elderlyMode: Boolean = false,
   val lastOnlineSyncText: String? = null,

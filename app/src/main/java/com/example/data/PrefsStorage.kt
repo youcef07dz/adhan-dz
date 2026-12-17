@@ -55,6 +55,7 @@ class PrefsStorage(context: Context) {
       preAdhanMinutes = prefs.getInt(KEY_PRE_ADHAN_MIN, 5).coerceIn(0, 30),
       stopAdhanByGesture = prefs.getBoolean(KEY_STOP_GESTURE, true),
       silentReminderWhenAdhanOff = prefs.getBoolean(KEY_SILENT_REMINDER, true),
+      followSystemSoundProfile = prefs.getBoolean(KEY_FOLLOW_SYSTEM_SOUND, true),
       specialDaysRemindersEnabled = prefs.getBoolean(KEY_SPECIAL_DAYS, false),
       elderlyMode = prefs.getBoolean(KEY_ELDERLY_MODE, false),
       lastOnlineSyncText = prefs.getString(KEY_LAST_SYNC_TEXT, null),
@@ -86,6 +87,7 @@ class PrefsStorage(context: Context) {
       putInt(KEY_PRE_ADHAN_MIN, settings.preAdhanMinutes.coerceIn(0, 30))
       putBoolean(KEY_STOP_GESTURE, settings.stopAdhanByGesture)
       putBoolean(KEY_SILENT_REMINDER, settings.silentReminderWhenAdhanOff)
+      putBoolean(KEY_FOLLOW_SYSTEM_SOUND, settings.followSystemSoundProfile)
       putBoolean(KEY_SPECIAL_DAYS, settings.specialDaysRemindersEnabled)
       putBoolean(KEY_ELDERLY_MODE, settings.elderlyMode)
       putString(KEY_LAST_SYNC_TEXT, settings.lastOnlineSyncText)
@@ -195,6 +197,7 @@ class PrefsStorage(context: Context) {
     const val KEY_PRE_ADHAN_MIN = "pre_adhan_minutes"
     const val KEY_STOP_GESTURE = "stop_adhan_by_gesture"
     const val KEY_SILENT_REMINDER = "silent_reminder_when_adhan_off"
+    const val KEY_FOLLOW_SYSTEM_SOUND = "follow_system_sound_profile"
     const val KEY_SPECIAL_DAYS = "special_days_reminders_enabled"
     const val KEY_ELDERLY_MODE = "elderly_mode"
     const val KEY_LAST_UPDATE_CHECK = "last_update_check"

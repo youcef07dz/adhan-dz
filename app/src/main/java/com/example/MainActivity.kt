@@ -298,6 +298,7 @@ private fun AdhanAlgeriaAppShell(viewModel: PrayerViewModel) {
               onSetPreAdhanMinutes = viewModel::setPreAdhanMinutes,
               onSetStopAdhanByGesture = viewModel::setStopAdhanByGesture,
               onSetSilentReminderWhenAdhanOff = viewModel::setSilentReminderWhenAdhanOff,
+              onSetFollowSystemSoundProfile = viewModel::setFollowSystemSoundProfile,
               onSelectAudioMode = viewModel::setAudioMode,
               onSelectOrDownloadMuezzin = viewModel::selectOrDownloadMuezzin,
               onDeleteMuezzin = viewModel::deleteDownloadedMuezzin,

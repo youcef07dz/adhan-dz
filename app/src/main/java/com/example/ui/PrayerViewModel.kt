@@ -284,6 +284,11 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
     applyAndPersistSettings(current.copy(silentReminderWhenAdhanOff = enabled))
   }
 
+  fun setFollowSystemSoundProfile(enabled: Boolean) {
+    val current = _uiState.value.settings
+    applyAndPersistSettings(current.copy(followSystemSoundProfile = enabled))
+  }
+
   fun setElderlyMode(enabled: Boolean) {
     val current = _uiState.value.settings
     applyAndPersistSettings(current.copy(elderlyMode = enabled), message = if (enabled) "تم تفعيل وضع كبار السن بخط كبير" else "تم إيقاف وضع كبار السن")

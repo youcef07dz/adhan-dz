@@ -81,6 +81,7 @@ fun SettingsScreen(
   onSetPreAdhanMinutes: (Int) -> Unit,
   onSetStopAdhanByGesture: (Boolean) -> Unit,
   onSetSilentReminderWhenAdhanOff: (Boolean) -> Unit,
+  onSetFollowSystemSoundProfile: (Boolean) -> Unit,
   onSelectAudioMode: (AudioMode) -> Unit,
   onSelectOrDownloadMuezzin: (MuezzinVoice) -> Unit,
   onDeleteMuezzin: (String) -> Unit,
@@ -166,6 +167,14 @@ fun SettingsScreen(
             Text("إذا أوقفت أذان صلاة معينة يصلك تنبيه صامت بوقتها", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
           }
           Switch(checked = state.settings.silentReminderWhenAdhanOff, onCheckedChange = onSetSilentReminderWhenAdhanOff, modifier = Modifier.testTag("switch_silent_reminder"))
+        }
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+          Column(modifier = Modifier.weight(1f)) {
+            Text("اتباع وضع صوت النظام", style = MaterialTheme.typography.titleMedium)
+            Text("عند الصامت أو الاهتزاز يصلك تنبيه بدل صوت الأذان", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+          Switch(checked = state.settings.followSystemSoundProfile, onCheckedChange = onSetFollowSystemSoundProfile, modifier = Modifier.testTag("switch_follow_system_sound"))
         }
 
         CookedPrimaryButton(

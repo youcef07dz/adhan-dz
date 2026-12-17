@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -45,13 +46,19 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
 
         if (!skip && settings.adhanNotificationsEnabled && prayerType != null) {
           if (settings.adhanEnabled[prayerType] == true) {
-            val serviceIntent = Intent(context, AdhanPlaybackService::class.java).apply {
-              action = AdhanPlaybackService.ACTION_PLAY
-              putExtra(AdhanPlaybackService.EXTRA_PRAYER_NAME, prayerType.labelAr)
-              putExtra(AdhanPlaybackService.EXTRA_IS_TEST, false)
-              putExtra(AdhanPlaybackService.EXTRA_IS_FAJR, prayerType == PrayerType.FAJR)
+            val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            val systemSilentOrVibrate = audioManager != null && audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL
+            if (settings.followSystemSoundProfile && systemSilentOrVibrate) {
+              showSilentPrayerNotification(context, prayerType, "وضع الصوت صامت أو اهتزاز — اضغط للدخول إلى التطبيق")
+            } else {
+              val serviceIntent = Intent(context, AdhanPlaybackService::class.java).apply {
+                action = AdhanPlaybackService.ACTION_PLAY
+                putExtra(AdhanPlaybackService.EXTRA_PRAYER_NAME, prayerType.labelAr)
+                putExtra(AdhanPlaybackService.EXTRA_IS_TEST, false)
+                putExtra(AdhanPlaybackService.EXTRA_IS_FAJR, prayerType == PrayerType.FAJR)
+              }
+              ContextCompat.startForegroundService(context, serviceIntent)
             }
-            ContextCompat.startForegroundService(context, serviceIntent)
           } else if (settings.silentReminderWhenAdhanOff) {
             showSilentPrayerNotification(context, prayerType)
           }
@@ -92,7 +99,11 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
     nm.notify(PRE_NOTIF_ID, notif)
   }
 
-  private fun showSilentPrayerNotification(context: Context, prayerType: PrayerType) {
+  private fun showSilentPrayerNotification(
+    context: Context,
+    prayerType: PrayerType,
+    reasonText: String = "صوت الأذان مغلق لهذه الصلاة — اضغط للدخول إلى التطبيق",
+  ) {
     val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(SILENT_CHANNEL_ID) == null) {
       nm.createNotificationChannel(
@@ -110,9 +121,10 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
     val notif = NotificationCompat.Builder(context, SILENT_CHANNEL_ID)
       .setSmallIcon(R.drawable.ic_adhan_on)
       .setContentTitle("حان الآن وقت صلاة ${prayerType.labelAr}")
-      .setContentText("صوت الأذان مغلق لهذه الصلاة — اضغط للدخول إلى التطبيق")
+      .setContentText(reasonText)
       .setPriority(NotificationCompat.PRIORITY_HIGH)
       .setCategory(NotificationCompat.CATEGORY_REMINDER)
+      .setVibrate(longArrayOf(0, 500))
       .setAutoCancel(true)
       .setContentIntent(openPending)
       .build()
