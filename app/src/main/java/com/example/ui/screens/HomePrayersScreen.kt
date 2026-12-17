@@ -231,28 +231,30 @@ private fun HeroCountdownCard(
         }
 
         Surface(
-          color = Color.White.copy(alpha = 0.16f),
+          color = Color.White.copy(alpha = 0.95f),
           shape = RoundedCornerShape(50),
+          shadowElevation = 3.dp,
           modifier = Modifier
             .clip(RoundedCornerShape(50))
             .clickable(onClick = onOpenQibla)
             .testTag("quick_qibla_button")
         ) {
           Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
           ) {
             Icon(
-              imageVector = Icons.Filled.LocationOn,
+              painter = painterResource(R.drawable.ic_compass),
               contentDescription = "اتجاه القبلة",
-              tint = onHero,
-              modifier = Modifier.size(16.dp),
+              tint = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.size(20.dp),
             )
             Text(
               text = "القبلة",
-              style = MaterialTheme.typography.labelMedium,
-              color = onHero,
+              style = MaterialTheme.typography.labelLarge,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.primary,
               maxLines = 1,
               softWrap = false,
             )
