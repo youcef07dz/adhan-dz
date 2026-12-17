@@ -1,5 +1,6 @@
 ﻿package com.example.ui.screens
 
+import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -55,6 +56,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.R
 import com.example.data.MuezzinCatalog
 import com.example.data.model.AudioMode
@@ -306,17 +308,6 @@ fun SettingsScreen(
       }
     }
 
-    item(key = "section_updates") {
-      SettingsSectionCard(title = "التحديثات") {
-        Text("يتحقق التطبيق تلقائيًا من التحديثات. يمكنك البحث يدويًا الآن.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FilledTonalButton(onClick = onCheckForUpdates, enabled = !state.isCheckingUpdate, modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("manual_update_check_button")) {
-          if (state.isCheckingUpdate) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(imageVector = Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-          Spacer(modifier = Modifier.width(6.dp))
-          Text(if (state.isCheckingUpdate) "جارٍ التحقق..." else "البحث عن تحديث", maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-      }
-    }
-
     item(key = "section_occasions") {
       SettingsSectionCard(title = "المناسبات والصيام") {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -362,6 +353,42 @@ fun SettingsScreen(
         SystemStatusRow(title = "استثناء حفظ البطارية", subtitle = if (health.ignoringBatteryOptimizations) "مفعّل — لن يتوقف التطبيق في الخلفية" else "غير مستثنى — اضغط لإضافته للاستثناء", isHealthy = health.ignoringBatteryOptimizations, actionLabel = "ضبط", testTag = "battery_exemption_button", onAction = onRequestBatteryExemption)
         SystemStatusRow(title = "المنبّهات الدقيقة للأذان", subtitle = if (health.exactAlarmGranted) "مفعّل — يعمل الأذان في الوقت المحدد" else "يتطلب تفعيل إذن المنبّهات الدقيقة", isHealthy = health.exactAlarmGranted, actionLabel = "تفعيل", testTag = "exact_alarm_button", onAction = onRequestExactAlarm)
         SystemStatusRow(title = "إذن الإشعارات", subtitle = if (health.notificationsGranted) "مسموح — تظهر إشعارات الأذان وزر الإيقاف" else "مطلوب لعرض تنبيه الأذان في الشريط", isHealthy = health.notificationsGranted, actionLabel = "سماح", testTag = "notification_permission_button", onAction = onRequestNotificationPermission)
+      }
+    }
+
+    item(key = "section_updates") {
+      SettingsSectionCard(title = "التحديثات") {
+        Text("يتحقق التطبيق تلقائيًا من التحديثات. يمكنك البحث يدويًا الآن.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FilledTonalButton(onClick = onCheckForUpdates, enabled = !state.isCheckingUpdate, modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("manual_update_check_button")) {
+          if (state.isCheckingUpdate) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(imageVector = Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+          Spacer(modifier = Modifier.width(6.dp))
+          Text(if (state.isCheckingUpdate) "جارٍ التحقق..." else "البحث عن تحديث", maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+      }
+    }
+
+    item(key = "section_app_info") {
+      Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        Text("الإصدار ${BuildConfig.VERSION_NAME} • تاريخ الإصدار: 17 ديسمبر 2026", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("صنع بواسطة OpenCode", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("المطور: Youcef Ghouthi", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(modifier = Modifier.height(4.dp))
+        OutlinedButton(
+          onClick = {
+            runCatching {
+              context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://youcef07dz.github.io/adhan-dz/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+              )
+            }
+          },
+          modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("open_app_page_button"),
+        ) {
+          Text("فتح صفحة التطبيق")
+        }
       }
     }
 

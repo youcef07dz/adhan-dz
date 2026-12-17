@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>أذان الجزائر — رفيقك اليومي للصلاة والذكر</title>
+  <meta name="description" content="أذان الجزائر: تطبيق إسلامي جزائري لمواقيت الصلاة لجميع الولايات الـ 69، الأذكار، المسبحة، القبلة، والتنبيهات — يعمل دون إنترنت." />
+  <meta name="theme-color" content="#0d3b2e" />
+  <link rel="icon" type="image/png" href="docs/screenshots/icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Kufi+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --emerald-950: #06231b;
+      --emerald-900: #0d3b2e;
+      --emerald-800: #14503f;
+      --emerald-700: #1c6a53;
+      --emerald-100: #dcebe5;
+      --gold: #d4af37;
+      --gold-light: #ecd58a;
+      --gold-dark: #a8841f;
+      --cream: #fbf8ef;
+      --paper: #ffffff;
+      --ink: #1d2a25;
+      --muted: #5d6f67;
+      --line: rgba(13, 59, 46, 0.14);
+      --shadow: 0 24px 60px -30px rgba(6, 35, 27, 0.45);
+      --radius: 22px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: "Noto Kufi Arabic", "Segoe UI", Tahoma, sans-serif;
+      background: var(--cream);
+      color: var(--ink);
+      line-height: 1.9;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    .container {
+      width: min(1120px, calc(100% - 40px));
+      margin-inline: auto;
+    }
+
+    /* Geometric Islamic pattern */
+    .pattern-bg {
+      background-color: var(--emerald-900);
+      background-image:
+        radial-gradient(circle at 18% 20%, rgba(212, 175, 55, 0.13), transparent 34%),
+        radial-gradient(circle at 82% 0%, rgba(212, 175, 55, 0.09), transparent 30%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23d4af37' stroke-opacity='.16' stroke-width='1'%3E%3Cpath d='M60 0l60 60-60 60L0 60z'/%3E%3Cpath d='M60 22l38 38-38 38-38-38z'/%3E%3Cpath d='M0 60h120M60 0v120'/%3E%3Ccircle cx='60' cy='60' r='11'/%3E%3C/g%3E%3C/svg%3E");
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(6, 35, 27, 0.88);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(212, 175, 55, 0.22);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 14px 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: #fff;
+    }
+
+    .brand img {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.45);
+    }
+
+    .brand-name {
+      font-family: "Amiri", serif;
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: var(--gold-light);
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      display: block;
+      font-family: "Noto Kufi Arabic", sans-serif;
+      font-size: 0.66rem;
+      color: rgba(255, 255, 255, 0.68);
+      font-weight: 400;
+      letter-spacing: 0.5px;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 26px;
+      color: rgba(255, 255, 255, 0.8);
+      font-size: 0.88rem;
+    }
+
+    .nav-links a { transition: color 0.2s; }
+    .nav-links a:hover { color: var(--gold-light); }
+
+    .nav-download {
+      padding: 9px 18px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--gold-light), var(--gold));
+      color: var(--emerald-950) !important;
+      font-weight: 700;
+      box-shadow: 0 8px 22px -10px rgba(212, 175, 55, 0.9);
+    }
+
+    /* Hero */
+    .hero {
+      position: relative;
+      color: #fff;
+      padding: 84px 0 100px;
+      overflow: hidden;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      bottom: -1px;
+      height: 46px;
+      background: var(--cream);
+      clip-path: polygon(0 100%, 0 45%, 6% 30%, 12% 45%, 18% 30%, 24% 45%, 30% 28%, 36% 45%, 42% 30%, 48% 45%, 54% 28%, 60% 45%, 66% 30%, 72% 45%, 78% 28%, 84% 45%, 90% 30%, 96% 45%, 100% 35%, 100% 100%);
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 56px;
+      align-items: center;
+    }
+
+    .bismillah {
+      font-family: "Amiri", serif;
+      font-size: 1.35rem;
+      color: var(--gold-light);
+      margin-bottom: 12px;
+      opacity: 0.95;
+    }
+
+    .hero h1 {
+      font-family: "Amiri", serif;
+      font-size: clamp(2.8rem, 6vw, 4.8rem);
+      line-height: 1.25;
+      font-weight: 700;
+      margin-bottom: 14px;
+      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
+    }
+
+    .hero h1 span { color: var(--gold-light); }
+
+    .hero p.lead {
+      font-size: 1.06rem;
+      color: rgba(255, 255, 255, 0.82);
+      max-width: 560px;
+      margin-bottom: 28px;
+      font-weight: 300;
+    }
+
+    .hero-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 30px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--gold-light);
+      font-size: 0.78rem;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 14px 26px;
+      border-radius: 14px;
+      font-weight: 700;
+      font-size: 0.96rem;
+      transition: transform 0.2s, box-shadow 0.2s, background 0.2s;
+    }
+
+    .btn:hover { transform: translateY(-2px); }
+
+    .btn-gold {
+      background: linear-gradient(135deg, var(--gold-light), var(--gold));
+      color: var(--emerald-950);
+      box-shadow: 0 16px 34px -14px rgba(212, 175, 55, 0.85);
+    }
+
+    .btn-ghost {
+      border: 1px solid rgba(236, 213, 138, 0.45);
+      color: #fff;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .btn-ghost:hover { background: rgba(255, 255, 255, 0.11); }
+
+    .phone-wrap {
+      display: flex;
+      justify-content: center;
+      position: relative;
+    }
+
+    .phone-halo {
+      position: absolute;
+      width: 380px;
+      height: 380px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(212, 175, 55, 0.28), transparent 68%);
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      filter: blur(6px);
+    }
+
+    .phone {
+      position: relative;
+      width: min(300px, 84vw);
+      padding: 12px;
+      border-radius: 42px;
+      background: linear-gradient(150deg, #1b5a46, #06231b 70%);
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.65);
+      transform: rotate(-3deg);
+    }
+
+    .phone img {
+      display: block;
+      width: 100%;
+      border-radius: 32px;
+    }
+
+    /* Sections */
+    section { padding: 76px 0; }
+
+    .section-head {
+      text-align: center;
+      max-width: 680px;
+      margin: 0 auto 48px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--gold-dark);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      margin-bottom: 10px;
+    }
+
+    .eyebrow::before, .eyebrow::after {
+      content: "✦";
+      color: var(--gold);
+      font-size: 0.7rem;
+    }
+
+    .section-head h2 {
+      font-family: "Amiri", serif;
+      font-size: clamp(2rem, 4vw, 2.8rem);
+      color: var(--emerald-900);
+      line-height: 1.35;
+      margin-bottom: 12px;
+    }
+
+    .section-head p {
+      color: var(--muted);
+      font-size: 0.98rem;
+      font-weight: 300;
+    }
+
+    /* Features */
+    .features {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    .feature {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 28px 24px;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s;
+    }
+
+    .feature::before {
+      content: "";
+      position: absolute;
+      inset-inline-start: 0;
+      top: 0;
+      width: 100%;
+      height: 4px;
+      background: linear-gradient(90deg, var(--emerald-700), var(--gold));
+      opacity: 0;
+      transition: opacity 0.25s;
+    }
+
+    .feature:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow);
+      border-color: rgba(212, 175, 55, 0.5);
+    }
+
+    .feature:hover::before { opacity: 1; }
+
+    .feature-icon {
+      width: 52px;
+      height: 52px;
+      display: grid;
+      place-items: center;
+      border-radius: 16px;
+      background: var(--emerald-100);
+      color: var(--emerald-800);
+      margin-bottom: 16px;
+    }
+
+    .feature-icon svg { width: 26px; height: 26px; }
+
+    .feature h3 {
+      font-size: 1.08rem;
+      color: var(--emerald-900);
+      margin-bottom: 6px;
+      font-weight: 700;
+    }
+
+    .feature p {
+      color: var(--muted);
+      font-size: 0.88rem;
+      font-weight: 300;
+    }
+
+    /* Screenshots */
+    .screenshots-band {
+      background: linear-gradient(180deg, #fffdf7, var(--cream));
+      border-block: 1px solid var(--line);
+    }
+
+    .shots {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 26px;
+      align-items: start;
+    }
+
+    .shot {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: 0 18px 40px -28px rgba(6, 35, 27, 0.5);
+      transition: transform 0.25s;
+    }
+
+    .shot:hover { transform: translateY(-5px); }
+
+    .shot img {
+      width: 100%;
+      display: block;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+    }
+
+    .shot figcaption {
+      text-align: center;
+      padding-top: 12px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    /* Download */
+    .download {
+      color: #fff;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .download::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 85% 20%, rgba(212, 175, 55, 0.16), transparent 35%),
+        radial-gradient(circle at 10% 85%, rgba(212, 175, 55, 0.1), transparent 32%);
+      pointer-events: none;
+    }
+
+    .download .container { position: relative; }
+
+    .download .section-head h2 { color: var(--gold-light); }
+    .download .section-head p { color: rgba(255, 255, 255, 0.74); }
+    .download .eyebrow { color: var(--gold-light); }
+
+    .download-cards {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 22px;
+      max-width: 860px;
+      margin: 0 auto 30px;
+    }
+
+    .download-card {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(212, 175, 55, 0.3);
+      border-radius: var(--radius);
+      padding: 30px 26px;
+      text-align: center;
+      backdrop-filter: blur(6px);
+    }
+
+    .download-card h3 {
+      font-family: "Amiri", serif;
+      font-size: 1.7rem;
+      color: var(--gold-light);
+      margin-bottom: 6px;
+    }
+
+    .download-card p {
+      color: rgba(255, 255, 255, 0.74);
+      font-size: 0.87rem;
+      margin-bottom: 20px;
+      font-weight: 300;
+    }
+
+    .download-note {
+      text-align: center;
+      color: rgba(255, 255, 255, 0.65);
+      font-size: 0.82rem;
+    }
+
+    .download-note a { color: var(--gold-light); text-decoration: underline; text-underline-offset: 4px; }
+
+    /* Info strip */
+    .info-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+      margin-top: 38px;
+    }
+
+    .info-box {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .info-box strong {
+      display: block;
+      color: var(--emerald-900);
+      font-size: 1rem;
+      margin-bottom: 2px;
+    }
+
+    .info-box span {
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    /* Footer */
+    footer {
+      background: var(--emerald-950);
+      color: rgba(255, 255, 255, 0.7);
+      padding: 36px 0;
+      border-top: 1px solid rgba(212, 175, 55, 0.22);
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      font-size: 0.84rem;
+    }
+
+    .footer-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--gold-light);
+      font-family: "Amiri", serif;
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+
+    .footer-brand img { width: 34px; height: 34px; border-radius: 9px; }
+
+    .footer-links { display: flex; gap: 20px; }
+    .footer-links a:hover { color: var(--gold-light); }
+
+    @media (max-width: 900px) {
+      .hero-grid { grid-template-columns: 1fr; text-align: center; }
+      .hero p.lead { margin-inline: auto; }
+      .hero-badges, .hero-actions { justify-content: center; }
+      .phone { transform: none; }
+      .features { grid-template-columns: repeat(2, 1fr); }
+      .shots { grid-template-columns: repeat(2, 1fr); }
+      .nav-links a:not(.nav-download) { display: none; }
+    }
+
+    @media (max-width: 620px) {
+      .hero { padding: 56px 0 78px; }
+      section { padding: 56px 0; }
+      .features, .shots, .download-cards, .info-strip { grid-template-columns: 1fr; }
+      .shots { gap: 18px; }
+      .brand-sub { display: none; }
+      .footer-inner { justify-content: center; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#top">
+        <img src="docs/screenshots/icon.png" alt="أيقونة تطبيق أذان الجزائر" />
+        <span class="brand-name">أذان الجزائر<span class="brand-sub">رفيقك اليومي للصلاة والذكر</span></span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features">المميزات</a>
+        <a href="#screenshots">الصور</a>
+        <a href="#download" class="nav-download">تحميل التطبيق</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero pattern-bg">
+      <div class="container hero-grid">
+        <div>
+          <div class="bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
+          <h1>أذان <span>الجزائر</span></h1>
+          <p class="lead">
+            تطبيق إسلامي جزائري خفيف يعمل دون إنترنت: مواقيت الصلاة المعتمدة لجميع الولايات الـ 69،
+            أذكار الصباح والمساء، مسبحة إلكترونية، اتجاه القبلة، وتنبيهات دقيقة — بتصميم مريح للجميع.
+          </p>
+          <div class="hero-badges">
+            <span class="badge">✦ الإصدار 2.0.0</span>
+            <span class="badge">✦ يعمل دون إنترنت</span>
+            <span class="badge">✦ 69 ولاية</span>
+            <span class="badge">✦ مجاني بالكامل</span>
+          </div>
+          <div class="hero-actions">
+            <a href="#download" class="btn btn-gold">تحميل التطبيق</a>
+            <a href="https://github.com/youcef07dz/adhan-dz" class="btn btn-ghost" target="_blank" rel="noopener">صفحة المشروع على GitHub</a>
+          </div>
+        </div>
+        <div class="phone-wrap">
+          <div class="phone-halo"></div>
+          <div class="phone">
+            <img src="docs/screenshots/home.jpg" alt="واجهة مواقيت الصلاة في تطبيق أذان الجزائر" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="container">
+        <div class="section-head">
+          <div class="eyebrow">كل ما تحتاجه في مكان واحد</div>
+          <h2>مميزات صُمّمت للجزائريين</h2>
+          <p>بساطة في الاستعمال، دقة في المواقيت، وروحانية في التفاصيل.</p>
+        </div>
+        <div class="features">
+          <article class="feature">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            </div>
+            <h3>مواقيت الصلاة لـ 69 ولاية</h3>
+            <p>مواقيت معتمدة على جداول وزارة الشؤون الدينية والأوقاف، مع تعديل دقيق حسب ولايتك.</p>
+          </article>
+          <article class="feature">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 16 0"/><path d="M12 4v2M5 7l1.5 1.5M19 7l-1.5 1.5"/><rect x="5" y="13" width="14" height="7" rx="2"/></svg>
+            </div>
+            <h3>أذان بصوت جزائري أصيل</h3>
+            <p>أذان الفجر والعشاء بأصوات نقية، مع مؤذنين إضافيين، وملف صوتي خاص من جهازك.</p>
+          </article>
+          <article class="feature">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 4v5c0 4.4-2.9 7.6-7 9-4.1-1.4-7-4.6-7-9V7z"/><path d="M9 12l2 2 4-4"/></svg>
+            </div>
+            <h3>صامت أو اهتزاز؟ نحترم وضع هاتفك</h3>
+            <p>عند تفعيل «اتباع وضع صوت النظام» يتحول الأذان تلقائيًا إلى تنبيه صامت عند الصامت أو الاهتزاز.</p>
+          </article>
+          <article class="feature">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-4.2 7-10V6l-7-3-7 3v5c0 5.8 7 10 7 10z"/><path d="M12 8v5M9.5 10.5h5"/></svg>
+            </div>
+            <h3>الأذكار والدعاء والمسبحة</h3>
+            <p>أذكار الصباح والمساء، أذكار النوم والاستيقاظ، أدعية من القرآن والسنة، ومسبحة إلكترونية بهدف يومي.</p>
+          </article>
+          <article class="feature">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15 9l-2 5-4 1 2-5z"/></svg>
+            </div>
+            <h3>اتجاه القبلة بدقة</h3>
+            <p>بوصلة ذكية تحسب اتجاه الكعبة من موقعك في أي ولاية، مع تصحيح الانحراف المغناطيسي.</p>
+          </article>
+          <article class="feature">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18" cy="17" r="2"/></svg>
+            </div>
+            <h3>تنبيهات ووضع كبار السن</h3>
+            <p>تذكير قبل الأذان، تنبيهات الجمعة والأيام البيض، إيقاف الأذان بقلب الهاتف، وخط كبير لراحة العين.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="screenshots" class="screenshots-band">
+      <div class="container">
+        <div class="section-head">
+          <div class="eyebrow">لمحة من التطبيق</div>
+          <h2>تصميم هادئ بروح إسلامية</h2>
+          <p>لمسات الزمرد والذهب، وخطوط عربية واضحة، وواجهة بسيطة لا تشتتك عن صلاتك.</p>
+        </div>
+        <div class="shots">
+          <figure class="shot">
+            <img src="docs/screenshots/home.jpg" alt="شاشة مواقيت الصلاة" loading="lazy" />
+            <figcaption>مواقيت الصلاة والعد التنازلي للصلاة القادمة</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="docs/screenshots/settings.jpg" alt="شاشة إعدادات التطبيق" loading="lazy" />
+            <figcaption>إعدادات الأذان والصوت والمظهر</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="docs/screenshots/scanner.jpg" alt="ماسح جدول المواقيت" loading="lazy" />
+            <figcaption>مسح جدول المواقيت من صورة الكاميرا</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="download" class="download pattern-bg">
+      <div class="container">
+        <div class="section-head">
+          <div class="eyebrow">حمّل الآن</div>
+          <h2>أذان الجزائر — الإصدار 2.0.0</h2>
+          <p>اختر النسخة المناسبة لهاتفك. التطبيق مجاني، خفيف، ويعمل دون إنترنت.</p>
+        </div>
+        <div class="download-cards">
+          <div class="download-card">
+            <h3>النسخة الكاملة</h3>
+            <p>جميع المميزات بما فيها ماسح جدول المواقيت من الصور.</p>
+            <a class="btn btn-gold" href="https://github.com/youcef07dz/adhan-dz/releases/latest/download/AdhanAlgeria-full-universal.apk">تحميل Full APK</a>
+          </div>
+          <div class="download-card">
+            <h3>النسخة الخفيفة</h3>
+            <p>أخف حجمًا، تتضمن المواقيت والأذان والأذكار والقبلة دون الماسح الضوئي.</p>
+            <a class="btn btn-gold" href="https://github.com/youcef07dz/adhan-dz/releases/latest/download/AdhanAlgeria-lite-universal.apk">تحميل Lite APK</a>
+          </div>
+        </div>
+        <p class="download-note">
+          تحتاج معمارية معينة لهاتفك؟ تجد جميع النسخ (arm64-v8a، armeabi-v7a، x86، x86_64) في
+          <a href="https://github.com/youcef07dz/adhan-dz/releases/latest" target="_blank" rel="noopener">صفحة الإصدارات</a>.
+        </p>
+
+        <div class="info-strip">
+          <div class="info-box">
+            <strong>الإصدار 2.0.0</strong>
+            <span>تاريخ الإصدار: 17 ديسمبر 2026</span>
+          </div>
+          <div class="info-box">
+            <strong>المطور: Youcef Ghouthi</strong>
+            <span>صنع بواسطة OpenCode</span>
+          </div>
+          <div class="info-box">
+            <strong>مشروع مفتوح المصدر</strong>
+            <span>متاح على GitHub للاطلاع والمساهمة</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="docs/screenshots/icon.png" alt="" />
+        أذان الجزائر
+      </div>
+      <div>صنع بواسطة OpenCode • تطوير Youcef Ghouthi</div>
+      <div class="footer-links">
+        <a href="https://github.com/youcef07dz/adhan-dz" target="_blank" rel="noopener">GitHub</a>
+        <a href="#top">العودة للأعلى ↑</a>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>
