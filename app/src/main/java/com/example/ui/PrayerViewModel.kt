@@ -10,13 +10,18 @@ import androidx.lifecycle.viewModelScope
 import com.example.adhan.AdhanAlarmScheduler
 import com.example.adhan.AdhanPlaybackService
 import com.example.adhan.AdhanPlaybackState
+import com.example.adhan.AdhkarReminderScheduler
+import com.example.adhan.SpecialDaysReminderScheduler
+import com.example.data.AdhkarStore
 import com.example.data.AlgeriaPrayerEngine
 import com.example.data.MuezzinAudioStore
 import com.example.data.PrayerRepository
+import com.example.data.PrayerScheduleExporter
 import com.example.data.UpdateChecker
 import com.example.data.UpdateInfo
 import com.example.data.PrefsStorage
 import com.example.data.model.AppSettings
+import com.example.data.model.TasbihState
 import com.example.data.model.AudioMode
 import com.example.data.model.DarkModeOption
 import com.example.data.model.DataSourceMode
@@ -40,8 +45,9 @@ import java.util.Locale
 
 enum class AppTab(val titleAr: String) {
   PRAYERS("المواقيت"),
+  ADHKAR("الأذكار"),
   SCANNER("الماسح"),
-  WILAYAS("الولايات"),
+  WILAYAS("ولايات"),
   SETTINGS("الإعدادات"),
 }
 
@@ -80,11 +86,15 @@ data class MainUiState(
   val downloadedMuezzinIds: Set<String> = emptySet(),
   val downloadingMuezzinId: String? = null,
   val updateAvailable: com.example.data.UpdateInfo? = null,
+  val favoriteAdhkarIds: Set<String> = emptySet(),
+  val tasbih: TasbihState = TasbihState(),
+  val adhkarReminderEnabled: Boolean = false,
 )
 
 class PrayerViewModel(application: Application) : AndroidViewModel(application) {
   private val appContext = application.applicationContext
   private val repository = PrayerRepository(PrefsStorage(appContext))
+  private val adhkarStore = AdhkarStore(appContext)
 
   private val _uiState = MutableStateFlow(MainUiState())
   val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
@@ -104,9 +114,14 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
       systemHealth = AdhanAlarmScheduler.checkSystemHealth(appContext),
       hasOcrSaved = repository.hasOcrSchedule(),
       downloadedMuezzinIds = MuezzinAudioStore.downloadedIds(appContext),
+      favoriteAdhkarIds = adhkarStore.loadFavorites(),
+      tasbih = adhkarStore.loadTasbih(),
+      adhkarReminderEnabled = adhkarStore.isReminderEnabled(),
     )
     _countdown.value = computeCountdown(todaySchedule)
     AdhanAlarmScheduler.scheduleNextAdhan(appContext)
+    AdhkarReminderScheduler.schedule(appContext)
+    SpecialDaysReminderScheduler.schedule(appContext)
     startTicker()
     observePlaybackState()
     checkForUpdate()
@@ -144,7 +159,8 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
           currentState.todaySchedule
         } else {
           val refreshed = repository.getScheduleForDate(nowCal, currentState.settings)
-          _uiState.update { it.copy(todaySchedule = refreshed) }
+          _uiState.update { it.copy(todaySchedule = refreshed, tasbih = adhkarStore.loadTasbih()) }
+          AdhkarReminderScheduler.schedule(appContext)
           refreshed
         }
 
@@ -256,6 +272,53 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
   fun setPreAdhanMinutes(minutes: Int) {
     val current = _uiState.value.settings
     applyAndPersistSettings(current.copy(preAdhanMinutes = minutes.coerceIn(0, 30)), message = if (minutes == 0) "تم إيقاف التنبيه قبل الأذان" else "سيصلك تنبيه قبل الأذان بـ $minutes دقائق")
+  }
+
+  fun setStopAdhanByGesture(enabled: Boolean) {
+    val current = _uiState.value.settings
+    applyAndPersistSettings(current.copy(stopAdhanByGesture = enabled))
+  }
+
+  fun setSilentReminderWhenAdhanOff(enabled: Boolean) {
+    val current = _uiState.value.settings
+    applyAndPersistSettings(current.copy(silentReminderWhenAdhanOff = enabled))
+  }
+
+  fun setElderlyMode(enabled: Boolean) {
+    val current = _uiState.value.settings
+    applyAndPersistSettings(current.copy(elderlyMode = enabled), message = if (enabled) "تم تفعيل وضع كبار السن بخط كبير" else "تم إيقاف وضع كبار السن")
+  }
+
+  fun setSpecialDaysReminders(enabled: Boolean) {
+    val current = _uiState.value.settings
+    applyAndPersistSettings(
+      current.copy(specialDaysRemindersEnabled = enabled),
+      message = if (enabled) "تم تفعيل تذكيرات الجمعة والأيام البيض وصيام الاثنين والخميس" else "تم إيقاف تذكيرات المناسبات",
+    )
+  }
+
+  fun exportMonthlySchedule() {
+    val settings = _uiState.value.settings
+    val now = AlgeriaPrayerEngine.algeriaCalendarToday()
+    val year = now.get(Calendar.YEAR)
+    val month = now.get(Calendar.MONTH) + 1
+    val schedules = mutableListOf<PrayerSchedule>()
+    val cursor = (now.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, 1) }
+    while (cursor.get(Calendar.MONTH) == month - 1) {
+      schedules += repository.getScheduleForDate(cursor, settings)
+      cursor.add(Calendar.DAY_OF_MONTH, 1)
+    }
+    val csv = PrayerScheduleExporter.buildCsv(schedules)
+    val send = Intent(Intent.ACTION_SEND).apply {
+      type = "text/plain"
+      putExtra(Intent.EXTRA_SUBJECT, "جدول الصلاة ${String.format(Locale.US, "%02d/%04d", month, year)}")
+      putExtra(Intent.EXTRA_TEXT, csv)
+    }
+    val chooser = Intent.createChooser(send, "تصدير جدول الصلاة").apply {
+      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { appContext.startActivity(chooser) }
+      .onFailure { _uiState.update { it.copy(statusMessage = "تعذر فتح خيارات المشاركة لتصدير الجدول") } }
   }
 
   fun setAudioMode(mode: AudioMode) {
@@ -379,6 +442,36 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
     applyAndPersistSettings(current.copy(darkMode = option))
   }
 
+  fun toggleAdhkarFavorite(id: String) {
+    val favorites = adhkarStore.toggleFavorite(id)
+    _uiState.update { it.copy(favoriteAdhkarIds = favorites) }
+  }
+
+  fun incrementTasbih() {
+    val current = adhkarStore.loadTasbih()
+    val updated = current.copy(todayCount = current.todayCount + 1)
+    adhkarStore.saveTasbih(updated)
+    _uiState.update { it.copy(tasbih = updated) }
+  }
+
+  fun resetTasbih() {
+    val updated = adhkarStore.loadTasbih().copy(todayCount = 0)
+    adhkarStore.saveTasbih(updated)
+    _uiState.update { it.copy(tasbih = updated) }
+  }
+
+  fun setTasbihGoal(goal: Int) {
+    val updated = adhkarStore.loadTasbih().copy(dailyGoal = goal.coerceAtLeast(1))
+    adhkarStore.saveTasbih(updated)
+    _uiState.update { it.copy(tasbih = updated) }
+  }
+
+  fun setAdhkarReminderEnabled(enabled: Boolean) {
+    adhkarStore.setReminderEnabled(enabled)
+    _uiState.update { it.copy(adhkarReminderEnabled = enabled) }
+    AdhkarReminderScheduler.schedule(appContext)
+  }
+
   fun scanTableImage(uri: Uri) {
     viewModelScope.launch {
       _uiState.update { it.copy(scanState = ScanState.Scanning, statusMessage = null) }
@@ -442,7 +535,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
     _uiState.update { it.copy(hasOcrSaved = true) }
     applyAndPersistSettings(
       updated,
-      message = "?? ?????? ???????? ????????? ?????? ??????? ??????"
+      message = "تم حفظ جدول اليوم وتطبيق المواقيت بنجاح"
     )
     selectTab(AppTab.PRAYERS)
   }
@@ -465,7 +558,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
     _uiState.update { it.copy(hasOcrSaved = true) }
     applyAndPersistSettings(
       updated,
-      message = "?? ??????? ?????? ?????? (${daysMap.size} ?????) ?????? ??????"
+      message = "تم حفظ جدول الشهر (${daysMap.size} يوما) وتطبيق المواقيت"
     )
     selectTab(AppTab.PRAYERS)
   }
@@ -481,7 +574,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
       val mins = review.editableTimes[type]?.let { parseHhMmToMinutes(it) }
       if (mins == null) {
         _uiState.update {
-          it.copy(statusMessage = "???? ?????? ?? ??? ????? ?? ${type.labelAr} (????: 05:15)")
+          it.copy(statusMessage = "أدخل وقتا صحيحا لصلاة ${type.labelAr} (مثال: 05:15)")
         }
         return null
       }
@@ -512,6 +605,8 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
     }
     _countdown.value = computeCountdown(schedule)
     AdhanAlarmScheduler.scheduleNextAdhan(appContext)
+    AdhkarReminderScheduler.schedule(appContext)
+    SpecialDaysReminderScheduler.schedule(appContext)
   }
 
   private fun computeCountdown(schedule: PrayerSchedule): CountdownInfo {

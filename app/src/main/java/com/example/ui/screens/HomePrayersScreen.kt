@@ -73,6 +73,7 @@ fun HomePrayersScreen(
   state: MainUiState,
   countdownFlow: StateFlow<CountdownInfo?>,
   onOpenWilayas: () -> Unit,
+  onOpenQibla: () -> Unit,
   onOpenBatterySettings: () -> Unit,
   onAdjustGlobalOffset: (Int) -> Unit,
   onAdjustPrayerOffset: (PrayerType, Int) -> Unit,
@@ -109,6 +110,7 @@ fun HomePrayersScreen(
           isEmerald = isEmerald,
           isAdhanPlaying = state.isAdhanPlaying,
           onOpenWilayas = onOpenWilayas,
+          onOpenQibla = onOpenQibla,
           onTestAudio = onTestAudio,
           onStopAudio = onStopAudio,
         )
@@ -168,6 +170,7 @@ private fun HeroCountdownCard(
   isEmerald: Boolean,
   isAdhanPlaying: Boolean,
   onOpenWilayas: () -> Unit,
+  onOpenQibla: () -> Unit,
   onTestAudio: () -> Unit,
   onStopAudio: () -> Unit,
 ) {
@@ -223,6 +226,35 @@ private fun HeroCountdownCard(
               maxLines = 1,
               softWrap = false,
               overflow = TextOverflow.Ellipsis,
+            )
+          }
+        }
+
+        Surface(
+          color = Color.White.copy(alpha = 0.16f),
+          shape = RoundedCornerShape(50),
+          modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .clickable(onClick = onOpenQibla)
+            .testTag("quick_qibla_button")
+        ) {
+          Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Icon(
+              imageVector = Icons.Filled.LocationOn,
+              contentDescription = "اتجاه القبلة",
+              tint = onHero,
+              modifier = Modifier.size(16.dp),
+            )
+            Text(
+              text = "القبلة",
+              style = MaterialTheme.typography.labelMedium,
+              color = onHero,
+              maxLines = 1,
+              softWrap = false,
             )
           }
         }

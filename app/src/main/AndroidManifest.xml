@@ -61,7 +61,7 @@
             android:exported="false" />
 
         <receiver
-            android:name=".adhan.BootRescheduleReceiver"
+            android:name=".adhan.BootCompletedReceiver"
             android:enabled="true"
             android:exported="true">
             <intent-filter>
@@ -71,6 +71,16 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name=".adhan.AdhkarReminderReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <receiver
+            android:name=".adhan.SpecialDaysReminderReceiver"
+            android:enabled="true"
+            android:exported="false" />
 
         <service
             android:name=".adhan.AdhanPlaybackService"

@@ -32,6 +32,42 @@ class PrayerLogicTest {
     assertTrue(times[PrayerType.MAGHRIB]!! < times[PrayerType.ISHA]!!)
   }
 
+  private fun ocrRow(day: Int, fajr: Int): com.example.data.model.OcrTableRow =
+    com.example.data.model.OcrTableRow(
+      dayNumber = day,
+      label = "اليوم $day",
+      timesMinutes = mapOf(
+        PrayerType.FAJR to fajr,
+        PrayerType.SUNRISE to fajr + 60,
+        PrayerType.DHUHR to 720,
+        PrayerType.ASR to 960,
+        PrayerType.MAGHRIB to 1080,
+        PrayerType.ISHA to 1140,
+      ),
+    )
+
+  @Test
+  fun ocrRepair_fixesDarkRowValueAndFillsMissingMiddleRow() {
+    val rows = listOf(ocrRow(13, 360), ocrRow(14, 480), ocrRow(15, 364))
+    val repaired = PrayerTableOcrParser.repairRowsWithNeighbors(rows)
+    assertEquals(362, repaired[1].timesMinutes[PrayerType.FAJR])
+    assertTrue(repaired[1].isEstimated)
+    assertEquals(360, repaired[0].timesMinutes[PrayerType.FAJR])
+
+    val filled = PrayerTableOcrParser.repairRowsWithNeighbors(listOf(ocrRow(13, 360), ocrRow(15, 364)))
+    assertEquals(3, filled.size)
+    assertEquals(14, filled[1].dayNumber)
+    assertEquals(362, filled[1].timesMinutes[PrayerType.FAJR])
+    assertTrue(filled[1].isEstimated)
+  }
+
+  @Test
+  fun ocrRepair_keepsNormalMiddleRowUnchanged() {
+    val rows = listOf(ocrRow(13, 360), ocrRow(14, 362), ocrRow(15, 364))
+    val repaired = PrayerTableOcrParser.repairRowsWithNeighbors(rows)
+    assertEquals(rows, repaired)
+  }
+
   @Test
   fun ocrParser_extractsMonthlyTableRowsFromRtlBiskraSample() {
     val sampleTable = """

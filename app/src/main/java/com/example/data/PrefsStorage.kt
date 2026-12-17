@@ -53,6 +53,10 @@ class PrefsStorage(context: Context) {
       adhanVolumePercent = prefs.getInt(KEY_ADHAN_VOLUME, 100).coerceIn(10, 100),
       gentleAdhanRamp = prefs.getBoolean(KEY_GENTLE_RAMP, true),
       preAdhanMinutes = prefs.getInt(KEY_PRE_ADHAN_MIN, 5).coerceIn(0, 30),
+      stopAdhanByGesture = prefs.getBoolean(KEY_STOP_GESTURE, true),
+      silentReminderWhenAdhanOff = prefs.getBoolean(KEY_SILENT_REMINDER, true),
+      specialDaysRemindersEnabled = prefs.getBoolean(KEY_SPECIAL_DAYS, false),
+      elderlyMode = prefs.getBoolean(KEY_ELDERLY_MODE, false),
       lastOnlineSyncText = prefs.getString(KEY_LAST_SYNC_TEXT, null),
     )
   }
@@ -80,6 +84,10 @@ class PrefsStorage(context: Context) {
       putInt(KEY_ADHAN_VOLUME, settings.adhanVolumePercent.coerceIn(10, 100))
       putBoolean(KEY_GENTLE_RAMP, settings.gentleAdhanRamp)
       putInt(KEY_PRE_ADHAN_MIN, settings.preAdhanMinutes.coerceIn(0, 30))
+      putBoolean(KEY_STOP_GESTURE, settings.stopAdhanByGesture)
+      putBoolean(KEY_SILENT_REMINDER, settings.silentReminderWhenAdhanOff)
+      putBoolean(KEY_SPECIAL_DAYS, settings.specialDaysRemindersEnabled)
+      putBoolean(KEY_ELDERLY_MODE, settings.elderlyMode)
       putString(KEY_LAST_SYNC_TEXT, settings.lastOnlineSyncText)
     }.apply()
   }
@@ -185,6 +193,10 @@ class PrefsStorage(context: Context) {
     const val KEY_ADHAN_VOLUME = "adhan_volume_percent"
     const val KEY_GENTLE_RAMP = "gentle_adhan_ramp"
     const val KEY_PRE_ADHAN_MIN = "pre_adhan_minutes"
+    const val KEY_STOP_GESTURE = "stop_adhan_by_gesture"
+    const val KEY_SILENT_REMINDER = "silent_reminder_when_adhan_off"
+    const val KEY_SPECIAL_DAYS = "special_days_reminders_enabled"
+    const val KEY_ELDERLY_MODE = "elderly_mode"
     const val KEY_LAST_UPDATE_CHECK = "last_update_check"
     const val KEY_FIRST_RUN_AT = "first_run_at"
   }

@@ -73,10 +73,14 @@ fun SettingsScreen(
   state: MainUiState,
   onSelectSource: (DataSourceMode) -> Unit,
   onSyncOnline: () -> Unit,
+  onExportSchedule: () -> Unit,
+  onSetSpecialDaysReminders: (Boolean) -> Unit,
   onToggleNotifications: (Boolean) -> Unit,
   onSetVolume: (Int) -> Unit,
   onToggleGentleRamp: (Boolean) -> Unit,
   onSetPreAdhanMinutes: (Int) -> Unit,
+  onSetStopAdhanByGesture: (Boolean) -> Unit,
+  onSetSilentReminderWhenAdhanOff: (Boolean) -> Unit,
   onSelectAudioMode: (AudioMode) -> Unit,
   onSelectOrDownloadMuezzin: (MuezzinVoice) -> Unit,
   onDeleteMuezzin: (String) -> Unit,
@@ -88,6 +92,7 @@ fun SettingsScreen(
   onStopAudio: () -> Unit,
   onSelectThemeStyle: (ThemeStyle) -> Unit,
   onSelectDarkMode: (DarkModeOption) -> Unit,
+  onSetElderlyMode: (Boolean) -> Unit,
   onRequestBatteryExemption: () -> Unit,
   onRequestExactAlarm: () -> Unit,
   onRequestNotificationPermission: () -> Unit,
@@ -145,6 +150,22 @@ fun SettingsScreen(
             Switch(checked = state.settings.gentleAdhanRamp, onCheckedChange = onToggleGentleRamp, modifier = Modifier.testTag("switch_gentle_ramp"))
           }
           Text("حرّك مستوى الصوت أثناء التجربة لتسمع التغيير مباشرة.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+          Column(modifier = Modifier.weight(1f)) {
+            Text("إيقاف الأذان بقلب الهاتف أو أزرار الصوت", style = MaterialTheme.typography.titleMedium)
+            Text("اقلب الهاتف أو اضغط زر الصوت/الطاقة لإسكات الأذان", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+          Switch(checked = state.settings.stopAdhanByGesture, onCheckedChange = onSetStopAdhanByGesture, modifier = Modifier.testTag("switch_stop_adhan_gesture"))
+        }
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+          Column(modifier = Modifier.weight(1f)) {
+            Text("اهتزاز وإشعار عند إيقاف صوت الأذان", style = MaterialTheme.typography.titleMedium)
+            Text("إذا أوقفت أذان صلاة معينة يصلك تنبيه صامت بوقتها", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+          Switch(checked = state.settings.silentReminderWhenAdhanOff, onCheckedChange = onSetSilentReminderWhenAdhanOff, modifier = Modifier.testTag("switch_silent_reminder"))
         }
 
         CookedPrimaryButton(
@@ -269,6 +290,21 @@ fun SettingsScreen(
         state.settings.lastOnlineSyncText?.let { syncedAt ->
           Text(text = "آخر تحديث: $syncedAt", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
         }
+        OutlinedButton(onClick = onExportSchedule, modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("export_schedule_button")) {
+          Text("تصدير جدول الشهر (CSV)", maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+      }
+    }
+
+    item(key = "section_occasions") {
+      SettingsSectionCard(title = "المناسبات والصيام") {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Column(modifier = Modifier.weight(1f)) {
+            Text("تذكيرات المناسبات والصيام", style = MaterialTheme.typography.titleMedium)
+            Text("تذكير يومي: الجمعة (الصلاة على النبي)، الاثنين والخميس، والأيام البيض", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+          Switch(checked = state.settings.specialDaysRemindersEnabled, onCheckedChange = onSetSpecialDaysReminders, modifier = Modifier.testTag("switch_special_days_reminders"))
+        }
       }
     }
 
@@ -287,6 +323,14 @@ fun SettingsScreen(
           DarkModeOption.entries.forEach { option ->
             FilterChip(selected = state.settings.darkMode == option, onClick = { onSelectDarkMode(option) }, label = { Text(option.labelAr, maxLines = 1, softWrap = false) }, modifier = Modifier.testTag("dark_mode_${option.name}"))
           }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Column(modifier = Modifier.weight(1f)) {
+            Text("وضع كبار السن", style = MaterialTheme.typography.titleMedium)
+            Text("خط أكبر وأوضح لسهولة القراءة والاستعمال", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+          Switch(checked = state.settings.elderlyMode, onCheckedChange = onSetElderlyMode, modifier = Modifier.testTag("switch_elderly_mode"))
         }
       }
     }

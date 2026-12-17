@@ -5,9 +5,16 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.database.ContentObserver
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
@@ -15,15 +22,20 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.data.MuezzinAudioStore
 import com.example.data.PrefsStorage
+import com.example.data.model.AppSettings
 import com.example.data.model.AudioMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.math.abs
 
 object AdhanPlaybackState {
   private val _isPlaying = MutableStateFlow(false)
@@ -35,6 +47,11 @@ class AdhanPlaybackService : Service() {
   private var mediaPlayer: MediaPlayer? = null
   private val handler = Handler(Looper.getMainLooper())
   private var rampRunnable: Runnable? = null
+  private var sensorManager: SensorManager? = null
+  private var accelerometerListener: SensorEventListener? = null
+  private var screenOffReceiver: BroadcastReceiver? = null
+  private var volumeObserver: ContentObserver? = null
+  private var flipTriggered = false
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -109,6 +126,71 @@ class AdhanPlaybackService : Service() {
       start()
       if (settings.gentleAdhanRamp && targetVol > startVol) rampVolumeTo(targetVol, startVol)
     }
+    if (settings.stopAdhanByGesture) configureStopGestures()
+  }
+
+  // Stop adhan by flipping the phone face-down, pressing power (screen off), or volume keys.
+  private fun configureStopGestures() {
+    flipTriggered = false
+    val sm = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+    val sensor = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+    if (sm != null && sensor != null) {
+      var faceDownSince = 0L
+      val listener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+          if (flipTriggered) return
+          val x = event.values[0]
+          val y = event.values[1]
+          val z = event.values[2]
+          val faceDown = z < -8.0f && abs(x) < 2.5f && abs(y) < 2.5f
+          if (!faceDown) {
+            faceDownSince = 0L
+            return
+          }
+          val now = SystemClock.elapsedRealtime()
+          if (faceDownSince == 0L) faceDownSince = now
+          else if (now - faceDownSince >= 700L) {
+            flipTriggered = true
+            stopPlaybackAndSelf()
+          }
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+      }
+      sensorManager = sm
+      accelerometerListener = listener
+      sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+    }
+
+    val receiver = object : BroadcastReceiver() {
+      override fun onReceive(context: Context?, intent: Intent?) {
+        if (intent?.action == Intent.ACTION_SCREEN_OFF) stopPlaybackAndSelf()
+      }
+    }
+    screenOffReceiver = receiver
+    runCatching {
+      ContextCompat.registerReceiver(this, receiver, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    val observer = object : ContentObserver(handler) {
+      override fun onChange(selfChange: Boolean) {
+        stopPlaybackAndSelf()
+      }
+    }
+    volumeObserver = observer
+    runCatching {
+      contentResolver.registerContentObserver(Uri.parse("content://settings/system/volume_alarm"), true, observer)
+    }
+  }
+
+  private fun clearStopGestures() {
+    accelerometerListener?.let { sensorManager?.unregisterListener(it) }
+    accelerometerListener = null
+    sensorManager = null
+    screenOffReceiver?.let { runCatching { unregisterReceiver(it) } }
+    screenOffReceiver = null
+    volumeObserver?.let { runCatching { contentResolver.unregisterContentObserver(it) } }
+    volumeObserver = null
   }
 
   // Gradually raise volume to target over ~30s.
@@ -174,6 +256,7 @@ class AdhanPlaybackService : Service() {
   private fun releasePlayer() {
     rampRunnable?.let { handler.removeCallbacks(it) }
     rampRunnable = null
+    clearStopGestures()
     runCatching { mediaPlayer?.let { if (it.isPlaying) it.stop(); it.release() } }
     mediaPlayer = null
   }

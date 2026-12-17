@@ -128,6 +128,10 @@ data class AppSettings(
   val adhanVolumePercent: Int = 100,
   val gentleAdhanRamp: Boolean = true,
   val preAdhanMinutes: Int = 5,
+  val stopAdhanByGesture: Boolean = true,
+  val silentReminderWhenAdhanOff: Boolean = true,
+  val specialDaysRemindersEnabled: Boolean = false,
+  val elderlyMode: Boolean = false,
   val lastOnlineSyncText: String? = null,
 )
 
@@ -136,6 +140,7 @@ data class OcrTableRow(
   val dayNumber: Int?,
   val label: String,
   val timesMinutes: Map<PrayerType, Int>,
+  val isEstimated: Boolean = false,
 )
 
 @Immutable

@@ -108,6 +108,15 @@ object AlgeriaPrayerEngine {
   }
 
   fun formatHijriArabic(year: Int, month: Int, day: Int): String {
+    val (hDay, hMonth, hYear) = hijriParts(year, month, day)
+    val monthName = HIJRI_MONTHS[hMonth - 1]
+    return "$hDay $monthName $hYear هـ"
+  }
+
+  fun hijriDayOfMonth(year: Int, month: Int, day: Int): Int =
+    hijriParts(year, month, day).first
+
+  private fun hijriParts(year: Int, month: Int, day: Int): Triple<Int, Int, Int> {
     // Tabular Islamic / Kuwaiti astronomical approximation suitable offline
     val jd = floor(julianDate(year, month, day) + 0.5).toLong()
     val l = jd - 1948440L + 10632L
@@ -120,8 +129,7 @@ object AlgeriaPrayerEngine {
     val hMonth = ((24L * l3) / 709L).toInt().coerceIn(1, 12)
     val hDay = (l3 - (709L * hMonth) / 24L).toInt().coerceAtLeast(1)
     val hYear = (30L * n + j - 30L).toInt()
-    val monthName = HIJRI_MONTHS[hMonth - 1]
-    return "$hDay $monthName $hYear هـ"
+    return Triple(hDay, hMonth, hYear)
   }
 
   fun algeriaCalendarToday(): Calendar =

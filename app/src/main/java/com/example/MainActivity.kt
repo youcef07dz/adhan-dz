@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,10 +42,15 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -58,7 +64,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.adhan.AdhanAlarmScheduler
 import com.example.ui.AppTab
 import com.example.ui.PrayerViewModel
+import com.example.ui.screens.AdhkarScreen
 import com.example.ui.screens.HomePrayersScreen
+import com.example.ui.screens.QiblaScreen
 import com.example.ui.screens.ScannerScreen
 import com.example.BuildConfig
 import com.example.ui.screens.SettingsScreen
@@ -73,7 +81,12 @@ class MainActivity : ComponentActivity() {
       val viewModel: PrayerViewModel = viewModel()
       val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-      CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+      val baseDensity = LocalDensity.current
+      val fontScale = if (state.settings.elderlyMode) baseDensity.fontScale * 1.25f else baseDensity.fontScale
+      CompositionLocalProvider(
+        LocalLayoutDirection provides LayoutDirection.Rtl,
+        LocalDensity provides Density(baseDensity.density, fontScale),
+      ) {
         AdhanAlgeriaTheme(
           themeStyle = state.settings.themeStyle,
           darkMode = state.settings.darkMode,
@@ -92,6 +105,7 @@ private fun AdhanAlgeriaAppShell(viewModel: PrayerViewModel) {
   val context = LocalContext.current
   val lifecycleOwner = LocalLifecycleOwner.current
   val snackbarHostState = remember { SnackbarHostState() }
+  var showQibla by rememberSaveable { mutableStateOf(false) }
 
   val notificationPermissionLauncher = rememberLauncherForActivityResult(
     contract = ActivityResultContracts.RequestPermission(),
@@ -135,8 +149,8 @@ private fun AdhanAlgeriaAppShell(viewModel: PrayerViewModel) {
 
   val tabs = AppTab.entries.filter { BuildConfig.HAS_OCR || it != AppTab.SCANNER }
 
-  BackHandler(enabled = state.currentTab != AppTab.PRAYERS) {
-    viewModel.selectTab(AppTab.PRAYERS)
+  BackHandler(enabled = showQibla || state.currentTab != AppTab.PRAYERS) {
+    if (showQibla) showQibla = false else viewModel.selectTab(AppTab.PRAYERS)
   }
 
   BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -149,8 +163,9 @@ private fun AdhanAlgeriaAppShell(viewModel: PrayerViewModel) {
         CenterAlignedTopAppBar(
           title = {
             Text(
-              text = when (state.currentTab) {
+              text = if (showQibla) "اتجاه القبلة" else when (state.currentTab) {
                 AppTab.PRAYERS -> "أذان الجزائر"
+                AppTab.ADHKAR -> "الأذكار والأدعية"
                 AppTab.SCANNER -> "ماسح جدول المواقيت"
                 AppTab.WILAYAS -> "الولايات الجزائرية الـ 69"
                 AppTab.SETTINGS -> "الإعدادات والخلفية"
@@ -168,7 +183,7 @@ private fun AdhanAlgeriaAppShell(viewModel: PrayerViewModel) {
         )
       },
       bottomBar = {
-        if (!isExpanded) {
+        if (!isExpanded && !showQibla) {
           NavigationBar {
             tabs.forEach { tab ->
               val selected = state.currentTab == tab
@@ -196,7 +211,7 @@ private fun AdhanAlgeriaAppShell(viewModel: PrayerViewModel) {
           .fillMaxSize()
           .padding(innerPadding),
       ) {
-        if (isExpanded) {
+        if (isExpanded && !showQibla) {
           NavigationRail {
             tabs.forEach { tab ->
               val selected = state.currentTab == tab
@@ -216,11 +231,18 @@ private fun AdhanAlgeriaAppShell(viewModel: PrayerViewModel) {
           contentAlignment = Alignment.TopCenter,
         ) {
           val contentMod = Modifier.widthIn(max = 680.dp)
-          when (state.currentTab) {
+          if (showQibla) {
+            QiblaScreen(
+              wilayaCode = state.settings.wilayaCode,
+              onBack = { showQibla = false },
+              modifier = contentMod,
+            )
+          } else when (state.currentTab) {
             AppTab.PRAYERS -> HomePrayersScreen(
               state = state,
               countdownFlow = viewModel.countdownFlow,
               onOpenWilayas = { viewModel.selectTab(AppTab.WILAYAS) },
+              onOpenQibla = { showQibla = true },
               onOpenBatterySettings = { AdhanAlarmScheduler.openBatteryOptimizationExemption(context) },
               onAdjustGlobalOffset = viewModel::adjustGlobalOffset,
               onAdjustPrayerOffset = viewModel::adjustPrayerOffset,
@@ -228,6 +250,16 @@ private fun AdhanAlgeriaAppShell(viewModel: PrayerViewModel) {
               onResetOffsets = viewModel::resetAllOffsets,
               onTestAudio = { viewModel.testAdhanAudio(isFajr = false) },
               onStopAudio = viewModel::stopAdhanAudio,
+              modifier = contentMod,
+            )
+
+            AppTab.ADHKAR -> AdhkarScreen(
+              state = state,
+              onToggleFavorite = viewModel::toggleAdhkarFavorite,
+              onIncrementTasbih = viewModel::incrementTasbih,
+              onResetTasbih = viewModel::resetTasbih,
+              onSetTasbihGoal = viewModel::setTasbihGoal,
+              onSetReminderEnabled = viewModel::setAdhkarReminderEnabled,
               modifier = contentMod,
             )
 
@@ -258,10 +290,14 @@ private fun AdhanAlgeriaAppShell(viewModel: PrayerViewModel) {
               state = state,
               onSelectSource = viewModel::selectDataSource,
               onSyncOnline = viewModel::syncOnlineMonth,
+              onExportSchedule = viewModel::exportMonthlySchedule,
+              onSetSpecialDaysReminders = viewModel::setSpecialDaysReminders,
               onToggleNotifications = viewModel::toggleAdhanNotifications,
               onSetVolume = viewModel::setAdhanVolumePercent,
               onToggleGentleRamp = viewModel::setGentleAdhanRamp,
               onSetPreAdhanMinutes = viewModel::setPreAdhanMinutes,
+              onSetStopAdhanByGesture = viewModel::setStopAdhanByGesture,
+              onSetSilentReminderWhenAdhanOff = viewModel::setSilentReminderWhenAdhanOff,
               onSelectAudioMode = viewModel::setAudioMode,
               onSelectOrDownloadMuezzin = viewModel::selectOrDownloadMuezzin,
               onDeleteMuezzin = viewModel::deleteDownloadedMuezzin,
@@ -273,6 +309,7 @@ private fun AdhanAlgeriaAppShell(viewModel: PrayerViewModel) {
               onStopAudio = viewModel::stopAdhanAudio,
               onSelectThemeStyle = viewModel::setThemeStyle,
               onSelectDarkMode = viewModel::setDarkMode,
+              onSetElderlyMode = viewModel::setElderlyMode,
               onRequestBatteryExemption = {
                 AdhanAlarmScheduler.openBatteryOptimizationExemption(context)
               },
@@ -302,6 +339,10 @@ private fun TabIcon(tab: AppTab) {
       painter = painterResource(id = R.drawable.ic_clock),
       contentDescription = tab.titleAr,
       modifier = Modifier.size(24.dp),
+    )
+    AppTab.ADHKAR -> Icon(
+      imageVector = Icons.Filled.Star,
+      contentDescription = tab.titleAr,
     )
     AppTab.SCANNER -> Icon(
       painter = painterResource(id = R.drawable.ic_scanner),

@@ -1,6 +1,6 @@
 ﻿{
-  "versionName": "1.0",
-  "notes": "تحسينات: التحكم بمستوى صوت الأذان (تصاعدي لطيف)، تنبيه قبل الأذان مع زر إلغاء، نافذة إيقاف الأذان، وفحص تحديث شهري.",
+  "versionName": "2.0.0",
+  "notes": "الإصدار 2.0.0: قسم الأذكار والأدعية (الصباح والمساء، بعد الصلاة، النوم والاستيقاظ، دعاء الاستفتاح)، المفضلة، المسبحة الإلكترونية مع هدف يومي، وتذكير تلقائي بالأذكار.",
   "full": {
     "arm64-v8a": { "url": "https://github.com/youcef07dz/adhan-dz/releases/latest/download/AdhanAlgeria-full-arm64-v8a.apk", "sha256": "35BDEF88C77FDA64BDBB3198FA726585CC0C2820997F93F10B4D6AF4B9138E3E" },
     "armeabi-v7a": { "url": "https://github.com/youcef07dz/adhan-dz/releases/latest/download/AdhanAlgeria-full-armeabi-v7a.apk", "sha256": "D263287AB023BF06CB80FCE5663F754A4485169FFEB7BF437CEF582F62336332" },

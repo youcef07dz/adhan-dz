@@ -43,14 +43,18 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
           skipped
         } else false
 
-        if (!skip && settings.adhanNotificationsEnabled && prayerType != null && (settings.adhanEnabled[prayerType] == true)) {
-          val serviceIntent = Intent(context, AdhanPlaybackService::class.java).apply {
-            action = AdhanPlaybackService.ACTION_PLAY
-            putExtra(AdhanPlaybackService.EXTRA_PRAYER_NAME, prayerType.labelAr)
-            putExtra(AdhanPlaybackService.EXTRA_IS_TEST, false)
-            putExtra(AdhanPlaybackService.EXTRA_IS_FAJR, prayerType == PrayerType.FAJR)
+        if (!skip && settings.adhanNotificationsEnabled && prayerType != null) {
+          if (settings.adhanEnabled[prayerType] == true) {
+            val serviceIntent = Intent(context, AdhanPlaybackService::class.java).apply {
+              action = AdhanPlaybackService.ACTION_PLAY
+              putExtra(AdhanPlaybackService.EXTRA_PRAYER_NAME, prayerType.labelAr)
+              putExtra(AdhanPlaybackService.EXTRA_IS_TEST, false)
+              putExtra(AdhanPlaybackService.EXTRA_IS_FAJR, prayerType == PrayerType.FAJR)
+            }
+            ContextCompat.startForegroundService(context, serviceIntent)
+          } else if (settings.silentReminderWhenAdhanOff) {
+            showSilentPrayerNotification(context, prayerType)
           }
-          ContextCompat.startForegroundService(context, serviceIntent)
         }
         // clear pre notification and schedule next
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -88,6 +92,33 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
     nm.notify(PRE_NOTIF_ID, notif)
   }
 
+  private fun showSilentPrayerNotification(context: Context, prayerType: PrayerType) {
+    val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(SILENT_CHANNEL_ID) == null) {
+      nm.createNotificationChannel(
+        NotificationChannel(SILENT_CHANNEL_ID, "تنبيه وقت الصلاة (صامت)", NotificationManager.IMPORTANCE_HIGH).apply {
+          description = "إشعار واهتزاز عند دخول وقت الصلاة إذا كان صوت الأذان مغلقا"
+          setSound(null, null)
+          enableVibration(true)
+        }
+      )
+    }
+    val openIntent = Intent(context, com.example.MainActivity::class.java).apply {
+      flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+    }
+    val openPending = PendingIntent.getActivity(context, 21, openIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    val notif = NotificationCompat.Builder(context, SILENT_CHANNEL_ID)
+      .setSmallIcon(R.drawable.ic_adhan_on)
+      .setContentTitle("حان الآن وقت صلاة ${prayerType.labelAr}")
+      .setContentText("صوت الأذان مغلق لهذه الصلاة — اضغط للدخول إلى التطبيق")
+      .setPriority(NotificationCompat.PRIORITY_HIGH)
+      .setCategory(NotificationCompat.CATEGORY_REMINDER)
+      .setAutoCancel(true)
+      .setContentIntent(openPending)
+      .build()
+    runCatching { nm.notify(SILENT_NOTIF_ID, notif) }
+  }
+
   companion object {
     const val ACTION_ADHAN = "com.example.adhan.ACTION_ADHAN"
     const val ACTION_PRE_ADHAN = "com.example.adhan.ACTION_PRE_ADHAN"
@@ -97,6 +128,8 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
     private const val SKIP_PREFS = "adhan_skip"
     private const val PRE_CHANNEL_ID = "adhan_pre_alert"
     private const val PRE_NOTIF_ID = 4817
+    private const val SILENT_CHANNEL_ID = "adhan_silent_prayer_time"
+    private const val SILENT_NOTIF_ID = 4820
     private fun skipKey(prayerKey: String, triggerAt: Long) = "skip_${prayerKey}_$triggerAt"
   }
 }

@@ -41,7 +41,7 @@ object UpdateChecker {
     val json = JSONObject(body)
     val latest = json.optString("versionName", "")
     val current = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "" }.getOrDefault("")
-    if (latest.isBlank() || latest == current) return null
+    if (latest.isBlank() || latest == current.substringBefore("-")) return null
 
     val abi = pickAbi()
     val flavor = if (BuildConfig.HAS_OCR) "full" else "lite"

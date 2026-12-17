@@ -19,6 +19,7 @@ import java.util.Calendar
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Offline on-device OCR parser powered by ML Kit Latin Text Recognition.
@@ -29,6 +30,9 @@ import kotlin.math.abs
  *   and detects day numbers to highlight today's row automatically.
  */
 object PrayerTableOcrParser {
+
+  // Prayer times move ~1-2 minutes per day in Algeria; anything further is likely OCR noise.
+  private const val MAX_ROW_DEVIATION_MINUTES = 6
 
   private data class PositionedToken(
     val text: String,
@@ -155,24 +159,105 @@ object PrayerTableOcrParser {
   }
 
   private fun buildResult(rawText: String, rows: List<OcrParsedTableRowAlias>): OcrParsedTable {
+    val repairedRows = repairRowsWithNeighbors(rows)
+    val estimatedCount = repairedRows.count { it.isEstimated }
     val todayDay = AlgeriaPrayerEngine.algeriaCalendarToday().get(Calendar.DAY_OF_MONTH)
-    val selectedIdx = rows.indexOfFirst { it.dayNumber == todayDay }.takeIf { it >= 0 } ?: 0
-    val activeMap = rows.getOrNull(selectedIdx)?.timesMinutes ?: emptyMap()
+    val selectedIdx = repairedRows.indexOfFirst { it.dayNumber == todayDay }.takeIf { it >= 0 } ?: 0
+    val activeMap = repairedRows.getOrNull(selectedIdx)?.timesMinutes ?: emptyMap()
     val formatted = activeMap.mapValues { (_, mins) -> PrayerEntry.formatMinutes(mins) }
 
     val note = when {
-      rows.size > 1 -> "تم التعرف على جدول شهري (${rows.size} صفاً) وتحديد مواقيت اليوم تلقائياً"
-      rows.size == 1 && formatted.size >= 5 -> "تم استخراج مواقيت الصلاة بنجاح، يرجى المراجعة قبل الحفظ"
+      repairedRows.size > 1 && estimatedCount > 0 ->
+        "تم التعرف على جدول شهري (${repairedRows.size} صفاً)، وتم تقدير $estimatedCount صف/قيم من الصفوف المجاورة لتحسين قراءة الصفوف الداكنة"
+      repairedRows.size > 1 -> "تم التعرف على جدول شهري (${repairedRows.size} صفاً) وتحديد مواقيت اليوم تلقائياً"
+      repairedRows.size == 1 && formatted.size >= 5 -> "تم استخراج مواقيت الصلاة بنجاح، يرجى المراجعة قبل الحفظ"
       else -> "تعذر مطابقة جدول كامل؛ يمكنك إدخال أو تعديل المواقيت يدوياً أدناه"
     }
 
     return OcrParsedTable(
       rawText = rawText,
-      rows = rows,
+      rows = repairedRows,
       selectedRowIndex = selectedIdx,
       detectedTimes = formatted,
       confidenceNote = note,
     )
+  }
+
+  /**
+   * Dark/shaded table rows often produce missing or noisy times. Since prayer times change
+   * slowly day to day, fill a missing middle row and repair suspicious values using the
+   * average of the previous and next rows.
+   */
+  internal fun repairRowsWithNeighbors(rows: List<OcrTableRow>): List<OcrTableRow> {
+    val filled = fillSingleDayGaps(rows)
+    if (filled.size < 3) return filled
+    val result = filled.toMutableList()
+    for (i in 1 until result.size - 1) {
+      val prev = result[i - 1]
+      val next = result[i + 1]
+      val current = result[i]
+      val prevDay = prev.dayNumber
+      val currentDay = current.dayNumber
+      val nextDay = next.dayNumber
+      val allDaysKnown = prevDay != null && currentDay != null && nextDay != null
+      val daysInOrder = allDaysKnown &&
+        ((prevDay < currentDay && currentDay < nextDay) || (prevDay > currentDay && currentDay > nextDay))
+      // Misread day numbers mean we cannot trust neighbor order; leave the row untouched.
+      if (allDaysKnown && !daysInOrder) continue
+      val dayGap = if (daysInOrder) abs(nextDay - prevDay) else 2
+      val tolerance = maxOf(MAX_ROW_DEVIATION_MINUTES, dayGap)
+      val repaired = current.timesMinutes.toMutableMap()
+      var changed = false
+      PrayerType.entries.forEach { type ->
+        val before = prev.timesMinutes[type] ?: return@forEach
+        val after = next.timesMinutes[type] ?: return@forEach
+        val expected = if (daysInOrder) {
+          before + ((after - before) * (currentDay - prevDay).toFloat() / dayGap).roundToInt()
+        } else {
+          (before + after) / 2
+        }
+        val actual = current.timesMinutes[type]
+        if (actual == null || abs(actual - expected) > tolerance) {
+          repaired[type] = expected
+          changed = true
+        }
+      }
+      if (changed) {
+        result[i] = current.copy(
+          label = "${current.label} (مقدّر من المجاورين)",
+          timesMinutes = repaired,
+          isEstimated = true,
+        )
+      }
+    }
+    return result
+  }
+
+  private fun fillSingleDayGaps(rows: List<OcrTableRow>): List<OcrTableRow> {
+    if (rows.size < 2) return rows
+    val result = mutableListOf<OcrTableRow>()
+    rows.forEachIndexed { index, row ->
+      result += row
+      val next = rows.getOrNull(index + 1) ?: return@forEachIndexed
+      val day = row.dayNumber ?: return@forEachIndexed
+      val nextDay = next.dayNumber ?: return@forEachIndexed
+      if (nextDay - day != 2) return@forEachIndexed
+      val times = PrayerType.entries.mapNotNull { type ->
+        val a = row.timesMinutes[type]
+        val b = next.timesMinutes[type]
+        if (a != null && b != null) type to (a + b) / 2 else null
+      }.toMap()
+      if (times.size >= 5) {
+        val missingDay = day + 1
+        result += OcrTableRow(
+          dayNumber = missingDay,
+          label = "اليوم ${missingDay.toString().padStart(2, '0')} (تقديري)",
+          timesMinutes = times,
+          isEstimated = true,
+        )
+      }
+    }
+    return result
   }
 
   private fun mapChronologicalTimes(sortedTimes: List<Int>): Map<PrayerType, Int> {

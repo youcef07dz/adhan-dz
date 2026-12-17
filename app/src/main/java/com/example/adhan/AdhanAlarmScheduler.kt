@@ -81,7 +81,7 @@ object AdhanAlarmScheduler {
       val targetDay = (now.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, dayOffset) }
       val schedule = repo.getScheduleForDate(targetDay, settings)
       for (entry in schedule.entries) {
-        if (!entry.type.isAdhanPrayer || !entry.adhanEnabled) continue
+        if (!entry.type.isAdhanPrayer) continue
         val cal = (targetDay.clone() as Calendar).apply {
           val normalized = ((entry.adjustedMinutes % 1440) + 1440) % 1440
           set(Calendar.HOUR_OF_DAY, normalized / 60)
