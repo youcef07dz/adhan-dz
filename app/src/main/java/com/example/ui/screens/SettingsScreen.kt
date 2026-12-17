@@ -74,6 +74,7 @@ fun SettingsScreen(
   onSelectSource: (DataSourceMode) -> Unit,
   onSyncOnline: () -> Unit,
   onExportSchedule: () -> Unit,
+  onCheckForUpdates: () -> Unit,
   onSetSpecialDaysReminders: (Boolean) -> Unit,
   onToggleNotifications: (Boolean) -> Unit,
   onSetVolume: (Int) -> Unit,
@@ -301,6 +302,17 @@ fun SettingsScreen(
         }
         OutlinedButton(onClick = onExportSchedule, modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("export_schedule_button")) {
           Text("تصدير جدول الشهر (CSV)", maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+      }
+    }
+
+    item(key = "section_updates") {
+      SettingsSectionCard(title = "التحديثات") {
+        Text("يتحقق التطبيق تلقائيًا من التحديثات. يمكنك البحث يدويًا الآن.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FilledTonalButton(onClick = onCheckForUpdates, enabled = !state.isCheckingUpdate, modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("manual_update_check_button")) {
+          if (state.isCheckingUpdate) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(imageVector = Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+          Spacer(modifier = Modifier.width(6.dp))
+          Text(if (state.isCheckingUpdate) "جارٍ التحقق..." else "البحث عن تحديث", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
       }
     }

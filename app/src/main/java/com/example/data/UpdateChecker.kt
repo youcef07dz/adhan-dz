@@ -20,12 +20,12 @@ object UpdateChecker {
   private const val UPDATE_URL = "https://raw.githubusercontent.com/youcef07dz/adhan-dz/main/update.json"
 
   fun fetchIfDue(context: Context): UpdateInfo? {
-    val storage = PrefsStorage(context)
-    if (!storage.shouldCheckForUpdate()) return null
-    val info = runCatching { fetch(context) }.getOrNull()
-    storage.markUpdateCheckedNow()
-    return info
+    if (!PrefsStorage(context).shouldCheckForUpdate()) return null
+    return checkNow(context).getOrNull()
   }
+
+  fun checkNow(context: Context): Result<UpdateInfo?> =
+    runCatching { fetch(context) }.onSuccess { PrefsStorage(context).markUpdateCheckedNow() }
 
   private fun fetch(context: Context): UpdateInfo? {
     val conn = (URL(UPDATE_URL).openConnection() as HttpURLConnection).apply {

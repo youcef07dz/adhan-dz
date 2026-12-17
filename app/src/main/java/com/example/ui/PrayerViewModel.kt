@@ -79,6 +79,7 @@ data class MainUiState(
     ignoringBatteryOptimizations = false,
   ),
   val isSyncingOnline: Boolean = false,
+  val isCheckingUpdate: Boolean = false,
   val scanState: ScanState = ScanState.Idle,
   val hasOcrSaved: Boolean = false,
   val statusMessage: String? = null,
@@ -131,6 +132,26 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
     viewModelScope.launch {
       val info = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { UpdateChecker.fetchIfDue(appContext) }
       if (info != null) _uiState.update { it.copy(updateAvailable = info) }
+    }
+  }
+
+  fun checkForUpdatesManually() {
+    if (_uiState.value.isCheckingUpdate) return
+    _uiState.update { it.copy(isCheckingUpdate = true) }
+    viewModelScope.launch {
+      val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { UpdateChecker.checkNow(appContext) }
+      _uiState.update { state ->
+        result.fold(
+          onSuccess = { info ->
+            state.copy(
+              isCheckingUpdate = false,
+              updateAvailable = info ?: state.updateAvailable,
+              statusMessage = if (info == null) "أنت تستخدم أحدث إصدار" else null,
+            )
+          },
+          onFailure = { state.copy(isCheckingUpdate = false, statusMessage = "تعذر الاتصال بالإنترنت للتحقق من التحديث") },
+        )
+      }
     }
   }
 

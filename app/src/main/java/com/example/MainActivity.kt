@@ -291,6 +291,7 @@ private fun AdhanAlgeriaAppShell(viewModel: PrayerViewModel) {
               onSelectSource = viewModel::selectDataSource,
               onSyncOnline = viewModel::syncOnlineMonth,
               onExportSchedule = viewModel::exportMonthlySchedule,
+              onCheckForUpdates = viewModel::checkForUpdatesManually,
               onSetSpecialDaysReminders = viewModel::setSpecialDaysReminders,
               onToggleNotifications = viewModel::toggleAdhanNotifications,
               onSetVolume = viewModel::setAdhanVolumePercent,
